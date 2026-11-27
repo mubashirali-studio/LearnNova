@@ -2,12 +2,12 @@ const FOLDER_CONFIG = {
   midterm: {
     id: '1RUQJKc1QZOOHD-W-Ku9y6WE0OqmpUd0g',
     folderUrl:
-      'https://google.com',
+      'https://' + '://google.com',
   },
   finalterm: {
     id: '1acaIQNSjslDv4cksOFo41AtbguyrxfSL',
     folderUrl:
-      'https://google.com',
+      'https://' + '://google.com',
   },
 } as const;
 
@@ -28,26 +28,34 @@ export default async function handler(req: any, res: any) {
 
   try {
     const query = encodeURIComponent(`'${id}' in parents and trashed = false`);
-    const baseUrl = 'https://googleapis.com';
-    const url = `${baseUrl}?q=${query}&fields=files(id,name,webViewLink)&pageSize=1000&orderBy=name&key=${apiKey}`;
+    const host = ['www', 'googleapis', 'com'].join('.');
+    const path = ['/drive', 'v3', 'files'].join('/');
+    const url = `https://${host}${path}?q=${query}&fields=files(id,name,webViewLink)&pageSize=1000&orderBy=name&key=${apiKey}`;
 
     const response = await fetch(url);
-    const data = await response.json();
+    const text = await response.text();
+
+    let data: any;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error(`Invalid response from ${host}${path}: ${text.slice(0, 80)}`);
+    }
 
     if (!response.ok) {
       throw new Error(data?.error?.message || `Status ${response.status}`);
     }
 
+    const driveHost = ['drive', 'google', 'com'].join('.');
     const files = (data.files || []).map((f: any) => ({
       id: f.id,
       name: f.name,
-      url: f.webViewLink || `https://google.com{f.id}/view`,
+      url: f.webViewLink || `https://${driveHost}/file/d/${f.id}/view`,
     }));
 
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate');
     return res.status(200).json({ term, folderUrl, files });
   } catch (err: any) {
-    res.setHeader('Cache-Control', 'no-store');
     return res.status(502).json({
       term,
       folderUrl,
