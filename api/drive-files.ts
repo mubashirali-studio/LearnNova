@@ -28,7 +28,8 @@ export default async function handler(req: any, res: any) {
 
   try {
     const query = encodeURIComponent(`'${id}' in parents and trashed = false`);
-    const url = `https://googleapis.com{query}&fields=files(id,name,webViewLink)&pageSize=1000&orderBy=name&key=${apiKey}`;
+    const baseUrl = 'https://googleapis.com';
+    const url = `${baseUrl}?q=${query}&fields=files(id,name,webViewLink)&pageSize=1000&orderBy=name&key=${apiKey}`;
 
     const response = await fetch(url);
     const data = await response.json();
@@ -43,9 +44,10 @@ export default async function handler(req: any, res: any) {
       url: f.webViewLink || `https://google.com{f.id}/view`,
     }));
 
-    res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate');
+    res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({ term, folderUrl, files });
   } catch (err: any) {
+    res.setHeader('Cache-Control', 'no-store');
     return res.status(502).json({
       term,
       folderUrl,
@@ -54,4 +56,3 @@ export default async function handler(req: any, res: any) {
     });
   }
 }
-
