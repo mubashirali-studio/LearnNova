@@ -10,7 +10,8 @@ export default async function handler(req: any, res: any) {
 
   const safeName =
     rawName.replace(/[\r\n"/\\]/g, '_').slice(0, 180) || 'LearnNova-File.pdf';
-  const driveDownloadUrl = `https://google.com{encodeURIComponent(id)}`;
+  const driveHost = ['drive', 'google', 'com'].join('.');
+  const driveDownloadUrl = `https://${driveHost}/uc?export=download&id=${encodeURIComponent(id)}`;
 
   try {
     const upstream = await fetch(driveDownloadUrl, {
