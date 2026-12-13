@@ -1,4 +1,4 @@
-export type ExamTerm = 'midterm' | 'finalterm';
+export type ExamTerm = 'midterm' | 'finalterm' | 'practicepapers';
 
 export interface DriveFileItem {
   id: string;
@@ -26,9 +26,25 @@ export const LINKS = {
     'https://drive.google.com/drive/folders/1RUQJKc1QZOOHD-W-Ku9y6WE0OqmpUd0g?usp=drive_link',
   finalTermDrive:
     'https://drive.google.com/drive/folders/1acaIQNSjslDv4cksOFo41AtbguyrxfSL?usp=drive_link',
+  midtermPracticePapersDrive:
+    'https://drive.google.com/drive/folders/1Wjk7lc8x1Z9iJen2wqvhNZs66vuuPTVR?usp=drive_link',
   whatsappNumber: '03152135111',
   whatsappBase: 'https://wa.me/923152135111',
 } as const;
+
+export const TERM_SECTIONS: ReadonlyArray<{
+  id: ExamTerm;
+  label: string;
+  folderUrl: string;
+}> = [
+  { id: 'midterm', label: 'Midterm', folderUrl: LINKS.midtermDrive },
+  { id: 'finalterm', label: 'Final Term', folderUrl: LINKS.finalTermDrive },
+  {
+    id: 'practicepapers',
+    label: 'Midterm Practice Papers',
+    folderUrl: LINKS.midtermPracticePapersDrive,
+  },
+];
 
 export const QUICK_LINKS = [
   { label: 'Join WhatsApp Group', href: LINKS.whatsappGroup },
@@ -37,6 +53,12 @@ export const QUICK_LINKS = [
   { label: 'Preparation Files Guide', href: LINKS.prepFilesGuide },
   { label: 'Handwritten Notes Guide', href: LINKS.handwrittenNotesGuide },
 ] as const;
+
+export function getTermLabel(term: ExamTerm): string {
+  return (
+    TERM_SECTIONS.find((section) => section.id === term)?.label ?? 'Midterm'
+  );
+}
 
 export function getWhatsAppContactUrl(): string {
   const msg =
@@ -49,9 +71,9 @@ export function getRequestFileWhatsAppUrl(
   term: ExamTerm
 ): string {
   const trimmed = query.trim();
-  const termLabel = term === 'midterm' ? 'Midterm' : 'Final Term';
+  const termLabel = getTermLabel(term);
   const msg = trimmed
     ? `Assalamualaikum LearnNova! I searched for "${trimmed}" (${termLabel}) but couldn't find the file. Please help me.`
-    : `Assalamualaikum LearnNova! I couldn't find my ${termLabel} preparation file. Please help me.`;
+    : `Assalamualaikum LearnNova! I couldn't find my ${termLabel} file. Please help me.`;
   return `${LINKS.whatsappBase}?text=${encodeURIComponent(msg)}`;
 }

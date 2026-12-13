@@ -18,7 +18,9 @@ import {
   ExamTerm,
   LINKS,
   QUICK_LINKS,
+  TERM_SECTIONS,
   getRequestFileWhatsAppUrl,
+  getTermLabel,
 } from './data/learnnovaConfig';
 
 interface TermState {
@@ -55,6 +57,7 @@ export default function App() {
   const [termData, setTermData] = useState<Record<ExamTerm, TermState>>({
     midterm: INITIAL_TERM_STATE,
     finalterm: INITIAL_TERM_STATE,
+    practicepapers: INITIAL_TERM_STATE,
   });
 
   useEffect(() => {
@@ -105,6 +108,7 @@ export default function App() {
 
     void loadTerm('midterm');
     void loadTerm('finalterm');
+    void loadTerm('practicepapers');
 
     return () => {
       cancelled = true;
@@ -112,8 +116,11 @@ export default function App() {
   }, []);
 
   const currentTermState = termData[activeTerm];
-  const fallbackDriveUrl =
-    activeTerm === 'midterm' ? LINKS.midtermDrive : LINKS.finalTermDrive;
+  const activeSection =
+    TERM_SECTIONS.find((section) => section.id === activeTerm) ??
+    TERM_SECTIONS[0];
+  const fallbackDriveUrl = activeSection.folderUrl;
+  const activeTermLabel = getTermLabel(activeTerm);
 
   const filteredFiles = useMemo(() => {
     const raw = searchQuery.trim().toLowerCase();
@@ -152,7 +159,7 @@ export default function App() {
               </div>
 
               <p className="mt-3 text-xs sm:text-sm font-semibold tracking-tight text-[#4C2D82]">
-                Premium Preparation Files · Midterm &amp; Final Term
+                Premium Preparation Files · Midterm, Practice Papers &amp; Final Term
               </p>
               <p className="mt-1 text-xs sm:text-sm text-[#474D66]">
                 Search your subject, view online, or download directly in one
@@ -208,35 +215,28 @@ export default function App() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div
               role="tablist"
-              aria-label="Exam term"
-              className="inline-flex items-center p-1 rounded-xl bg-[#F2EFF9] border border-[#E2DCEE]"
+              aria-label="Exam section"
+              className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#F2EFF9] border border-[#E2DCEE]"
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTerm === 'midterm'}
-                onClick={() => setActiveTerm('midterm')}
-                className={`px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150 whitespace-nowrap cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A9B] ${
-                  activeTerm === 'midterm'
-                    ? 'bg-gradient-to-b from-[#6B44B0] to-[#563394] text-white shadow-xs'
-                    : 'text-[#3D425C] hover:text-[#11152C] hover:bg-white/60'
-                }`}
-              >
-                Midterm
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTerm === 'finalterm'}
-                onClick={() => setActiveTerm('finalterm')}
-                className={`px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150 whitespace-nowrap cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A9B] ${
-                  activeTerm === 'finalterm'
-                    ? 'bg-gradient-to-b from-[#6B44B0] to-[#563394] text-white shadow-xs'
-                    : 'text-[#3D425C] hover:text-[#11152C] hover:bg-white/60'
-                }`}
-              >
-                Final Term
-              </button>
+              {TERM_SECTIONS.map((section) => {
+                const isActive = activeTerm === section.id;
+                return (
+                  <button
+                    key={section.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveTerm(section.id)}
+                    className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150 whitespace-nowrap cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A9B] ${
+                      isActive
+                        ? 'bg-gradient-to-b from-[#6B44B0] to-[#563394] text-white shadow-xs'
+                        : 'text-[#3D425C] hover:text-[#11152C] hover:bg-white/60'
+                    }`}
+                  >
+                    {section.label}
+                  </button>
+                );
+              })}
             </div>
 
             <div className="flex items-center gap-3 text-xs text-[#5E6480]">
@@ -292,8 +292,7 @@ export default function App() {
           <div className="mt-2.5">
             {currentTermState.loading ? (
               <div className="rounded-xl border border-[#E4E0EE] px-4 py-6 text-center text-sm text-[#5E6480]">
-                Loading {activeTerm === 'midterm' ? 'Midterm' : 'Final Term'}{' '}
-                files from Google Drive...
+                Loading {activeTermLabel} files from Google Drive...
               </div>
             ) : currentTermState.error ? (
               <div className="rounded-xl border border-[#E4E0EE] px-4 py-4 flex flex-wrap items-center justify-between gap-3 text-sm">

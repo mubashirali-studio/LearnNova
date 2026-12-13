@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-type DriveTerm = 'midterm' | 'finalterm';
+type DriveTerm = 'midterm' | 'finalterm' | 'practicepapers';
 
 interface DriveFileEntry {
   id: string;
@@ -29,6 +29,11 @@ const FOLDER_CONFIG: Record<DriveTerm, { id: string; folderUrl: string }> = {
     id: '1acaIQNSjslDv4cksOFo41AtbguyrxfSL',
     folderUrl:
       'https://drive.google.com/drive/folders/1acaIQNSjslDv4cksOFo41AtbguyrxfSL?usp=drive_link',
+  },
+  practicepapers: {
+    id: '1Wjk7lc8x1Z9iJen2wqvhNZs66vuuPTVR',
+    folderUrl:
+      'https://drive.google.com/drive/folders/1Wjk7lc8x1Z9iJen2wqvhNZs66vuuPTVR?usp=drive_link',
   },
 };
 
@@ -120,7 +125,12 @@ async function startServer() {
 
   app.get('/api/drive-files', async (req, res) => {
     const rawTerm = String(req.query.term || 'midterm').toLowerCase();
-    const term: DriveTerm = rawTerm === 'finalterm' ? 'finalterm' : 'midterm';
+    const term: DriveTerm =
+      rawTerm === 'finalterm'
+        ? 'finalterm'
+        : rawTerm === 'practicepapers'
+          ? 'practicepapers'
+          : 'midterm';
     const { folderUrl } = FOLDER_CONFIG[term];
 
     try {
@@ -226,6 +236,7 @@ async function startServer() {
     // Warm Drive cache in background so tab switching is instant
     void fetchDriveFolderFiles('midterm').catch(() => {});
     void fetchDriveFolderFiles('finalterm').catch(() => {});
+    void fetchDriveFolderFiles('practicepapers').catch(() => {});
   });
 }
 
