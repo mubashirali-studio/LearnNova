@@ -42,7 +42,7 @@ export default async function handler(req: any, res: any) {
     const query = encodeURIComponent(`'${id}' in parents and trashed = false`);
     const host = ['www', 'googleapis', 'com'].join('.');
     const path = ['/drive', 'v3', 'files'].join('/');
-    const url = `https://${host}${path}?q=${query}&fields=files(id,name,webViewLink)&pageSize=1000&orderBy=name&key=${apiKey}`;
+    const url = `https://${host}${path}?q=${query}&fields=files(id,name,mimeType,webViewLink)&pageSize=1000&orderBy=name&key=${apiKey}`;
 
     const response = await fetch(url);
     const text = await response.text();
@@ -62,6 +62,7 @@ export default async function handler(req: any, res: any) {
     const files = (data.files || []).map((f: any) => ({
       id: f.id,
       name: f.name,
+      mimeType: f.mimeType || '',
       url: f.webViewLink || `https://${driveHost}/file/d/${f.id}/view`,
     }));
 

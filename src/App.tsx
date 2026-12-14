@@ -51,6 +51,12 @@ function getDownloadUrl(file: DriveFileItem): string {
   return `/api/download?id=${encodeURIComponent(file.id)}&name=${encodeURIComponent(file.name)}`;
 }
 
+function isHtmlFile(file: DriveFileItem): boolean {
+  const mime = (file.mimeType || '').toLowerCase();
+  const name = file.name.trim().toLowerCase();
+  return mime === 'text/html' || name.endsWith('.html') || name.endsWith('.htm');
+}
+
 export default function App() {
   const [activeTerm, setActiveTerm] = useState<ExamTerm>('midterm');
   const [searchQuery, setSearchQuery] = useState('');
@@ -339,15 +345,17 @@ export default function App() {
                       {file.name}
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <a
-                        href={file.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#DCD6EA] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-[#11152C] hover:text-[#5E3A9B] text-xs font-semibold shadow-2xs hover:-translate-y-[1px] active:scale-[0.97] whitespace-nowrap transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A9B]"
-                      >
-                        <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
-                        <span>View</span>
-                      </a>
+                      {!isHtmlFile(file) && (
+                        <a
+                          href={file.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#DCD6EA] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-[#11152C] hover:text-[#5E3A9B] text-xs font-semibold shadow-2xs hover:-translate-y-[1px] active:scale-[0.97] whitespace-nowrap transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A9B]"
+                        >
+                          <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>View</span>
+                        </a>
+                      )}
                       <a
                         href={getDownloadUrl(file)}
                         download={file.name}

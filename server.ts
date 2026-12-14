@@ -12,6 +12,7 @@ interface DriveFileEntry {
   id: string;
   name: string;
   url: string;
+  mimeType: string;
 }
 
 interface CacheEntry {
@@ -54,7 +55,7 @@ function decodeHtmlEntities(input: string): string {
 
 function parseEmbeddedDriveHtml(html: string): DriveFileEntry[] {
   const entryRegex =
-    /<div class="flip-entry" id="entry-([^"]+)"[\s\S]*?<a href="([^"]+)"[\s\S]*?<div class="flip-entry-title">([\s\S]*?)<\/div>/g;
+    /<div class="flip-entry" id="entry-([^"]+)"[\s\S]*?<a href="([^"]+)"[\s\S]*?(?:drive-thirdparty\.googleusercontent\.com\/\d+\/type\/([^"]+)"[\s\S]*?)?<div class="flip-entry-title">([\s\S]*?)<\/div>/g;
 
   const files: DriveFileEntry[] = [];
   const seenIds = new Set<string>();
@@ -62,7 +63,8 @@ function parseEmbeddedDriveHtml(html: string): DriveFileEntry[] {
   for (const match of html.matchAll(entryRegex)) {
     const id = match[1]?.trim();
     const rawUrl = match[2]?.trim();
-    const rawTitle = match[3]?.trim();
+    const rawMime = match[3]?.trim() || '';
+    const rawTitle = match[4]?.trim();
 
     if (!id || !rawUrl || !rawTitle || seenIds.has(id)) continue;
     seenIds.add(id);
@@ -71,6 +73,7 @@ function parseEmbeddedDriveHtml(html: string): DriveFileEntry[] {
       id,
       name: decodeHtmlEntities(rawTitle),
       url: decodeHtmlEntities(rawUrl),
+      mimeType: decodeHtmlEntities(rawMime),
     });
   }
 

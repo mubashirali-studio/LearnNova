@@ -4,6 +4,7 @@ export interface DriveFileItem {
   id: string;
   name: string;
   url: string;
+  mimeType?: string;
 }
 
 export const BRAND = {
