@@ -1,7 +1,24 @@
 {
   "rewrites": [
-    { "source": "/highlighted-handouts", "destination": "/index.html" },
-    { "source": "/midterm-files", "destination": "/index.html" },
-    { "source": "/finalterm-files", "destination": "/index.html" }
+    {
+      "source": "/highlighted-handouts",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/midterm-files",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/finalterm-files",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/team",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/terms-conditions",
+      "destination": "/index.html"
+    }
   ]
 }
