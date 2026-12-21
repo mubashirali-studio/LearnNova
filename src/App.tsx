@@ -200,20 +200,15 @@ export default function App() {
             <a href="#files" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#DDD6EE] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-xs font-bold text-[#4C2D82] transition-all active:scale-[0.97]"><ArrowLeft className="w-3.5 h-3.5" aria-hidden="true"/><span>Back to Files</span></a>
             <h2 className="mt-4 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#32145F]">Meet the Team</h2>
             <p className="mt-1 text-sm text-[#474D66]">The people whose files help thousands of VU students prepare. Learn Smart. Learn Together.</p>
-            <div className="mt-4 rounded-2xl bg-gradient-to-br from-[#7148B8] via-[#5E3A9B] to-[#32145F] text-white px-5 py-5 sm:px-6 shadow-[0_12px_28px_-12px_rgba(50,20,95,0.65)] flex items-center gap-4">
-              <span aria-hidden="true" className="flex h-16 w-16 sm:h-20 sm:w-20 shrink-0 items-center justify-center rounded-full bg-white/15 border border-white/30 text-xl sm:text-2xl font-extrabold">{initials(FOUNDER.name)}</span>
-              <span className="min-w-0">
-                <span className="flex flex-wrap items-center gap-2"><span className="text-lg sm:text-2xl font-extrabold leading-tight">{FOUNDER.name}</span><Crown className="w-5 h-5 text-[#FFD166]" aria-hidden="true"/></span>
-                <span className="mt-0.5 block text-sm font-semibold text-white/85">{FOUNDER.role}</span>
-                <span className="mt-2 inline-block px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-xs font-bold">{FOUNDER.files} files</span>
-              </span>
-            </div>
-            <div className="mt-3 grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
-              {TEAM_MEMBERS.map((m, i) => (
-                <div key={m.name} style={{ animationDelay: `${i * 35}ms` }} className="animate-pill-enter rounded-2xl border border-[#E4DEF2] bg-white px-4 py-4 text-center shadow-2xs hover:border-[#B79FE0] hover:shadow-sm hover:-translate-y-0.5 transition-all">
-                  <span aria-hidden="true" className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-b from-[#7148B8] to-[#4C2D82] text-white text-sm font-extrabold shadow-[0_6px_14px_-6px_rgba(76,45,130,0.6)]">{initials(m.name)}</span>
-                  <span className="mt-2.5 block text-sm font-bold text-[#11152C] leading-tight break-words">{m.name}</span>
-                  <span className="mt-1 inline-block px-2 py-0.5 rounded-full bg-[#F2EFF9] border border-[#E2DCEE] text-[11px] font-semibold text-[#5E3A9B]">{m.files} files</span>
+            <div className="mt-4 grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
+              {[FOUNDER, ...TEAM_MEMBERS.map(m => ({ ...m, role: 'Team Member' }))].map((m, i) => (
+                <div key={m.name} style={{ animationDelay: `${i * 35}ms` }} className="animate-pill-enter overflow-hidden rounded-2xl border border-[#E4DEF2] bg-white text-center shadow-2xs hover:border-[#B79FE0] hover:shadow-sm hover:-translate-y-0.5 transition-all">
+                  <img src={m.avatar} alt={`${m.name} mascot avatar`} loading="lazy" className="h-32 sm:h-36 w-full object-cover object-top bg-[#F7F3FD]"/>
+                  <div className="px-3 py-3">
+                    <span className="block text-sm font-bold text-[#11152C] leading-tight break-words">{m.name}</span>
+                    <span className="mt-0.5 block text-[11px] font-semibold uppercase tracking-wide text-[#787E99]">{m.role}</span>
+                    <span className="mt-1.5 inline-block px-2 py-0.5 rounded-full bg-[#F2EFF9] border border-[#E2DCEE] text-[11px] font-semibold text-[#5E3A9B]">{m.files} files</span>
+                  </div>
                 </div>
               ))}
             </div>
