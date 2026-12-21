@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-type DriveTerm = 'midterm' | 'finalterm' | 'practicepapers';
+type DriveTerm = 'handouts' | 'midterm-preparation' | 'midterm-objective-subjective' | 'midterm-practice-papers' | 'midterm-helping-material' | 'finalterm-preparation' | 'finalterm-objective-subjective' | 'finalterm-practice-papers' | 'finalterm-helping-material';
 
 interface DriveFileEntry {
   id: string;
@@ -21,21 +21,15 @@ interface CacheEntry {
 }
 
 const FOLDER_CONFIG: Record<DriveTerm, { id: string; folderUrl: string }> = {
-  midterm: {
-    id: '1RUQJKc1QZOOHD-W-Ku9y6WE0OqmpUd0g',
-    folderUrl:
-      'https://drive.google.com/drive/folders/1RUQJKc1QZOOHD-W-Ku9y6WE0OqmpUd0g?usp=drive_link',
-  },
-  finalterm: {
-    id: '1acaIQNSjslDv4cksOFo41AtbguyrxfSL',
-    folderUrl:
-      'https://drive.google.com/drive/folders/1acaIQNSjslDv4cksOFo41AtbguyrxfSL?usp=drive_link',
-  },
-  practicepapers: {
-    id: '1Wjk7lc8x1Z9iJen2wqvhNZs66vuuPTVR',
-    folderUrl:
-      'https://drive.google.com/drive/folders/1Wjk7lc8x1Z9iJen2wqvhNZs66vuuPTVR?usp=drive_link',
-  },
+  'handouts': { id: '1r-CtIy-4BJu_h2tK-tlrn3EubyX_hXlX', folderUrl: 'https://drive.google.com/drive/folders/1r-CtIy-4BJu_h2tK-tlrn3EubyX_hXlX?usp=drive_link' },
+  'midterm-preparation': { id: '1RUQJKc1QZOOHD-W-Ku9y6WE0OqmpUd0g', folderUrl: 'https://drive.google.com/drive/folders/1RUQJKc1QZOOHD-W-Ku9y6WE0OqmpUd0g?usp=drive_link' },
+  'midterm-objective-subjective': { id: '1Ri_ACb6AgtyncBvFeCv8JHXHte88gvAb', folderUrl: 'https://drive.google.com/drive/folders/1Ri_ACb6AgtyncBvFeCv8JHXHte88gvAb?usp=drive_link' },
+  'midterm-practice-papers': { id: '1Wjk7lc8x1Z9iJen2wqvhNZs66vuuPTVR', folderUrl: 'https://drive.google.com/drive/folders/1Wjk7lc8x1Z9iJen2wqvhNZs66vuuPTVR?usp=drive_link' },
+  'midterm-helping-material': { id: '1IAJVm7-9OLXGe9b5XyY66yquiM4iqjbK', folderUrl: 'https://drive.google.com/drive/folders/1IAJVm7-9OLXGe9b5XyY66yquiM4iqjbK?usp=drive_link' },
+  'finalterm-preparation': { id: '1acaIQNSjslDv4cksOFo41AtbguyrxfSL', folderUrl: 'https://drive.google.com/drive/folders/1acaIQNSjslDv4cksOFo41AtbguyrxfSL?usp=drive_link' },
+  'finalterm-objective-subjective': { id: '1JGppneCoV0YWXMeraIAFZ5OIUr3IZ8PI', folderUrl: 'https://drive.google.com/drive/folders/1JGppneCoV0YWXMeraIAFZ5OIUr3IZ8PI?usp=drive_link' },
+  'finalterm-practice-papers': { id: '1gJmmIeQBb1zGg9e40VHK7YWxLcdyUIsI', folderUrl: 'https://drive.google.com/drive/folders/1gJmmIeQBb1zGg9e40VHK7YWxLcdyUIsI?usp=drive_link' },
+  'finalterm-helping-material': { id: '1nA6Qocb1F_3lbkmBEi8Yba03KWJRIkUq', folderUrl: 'https://drive.google.com/drive/folders/1nA6Qocb1F_3lbkmBEi8Yba03KWJRIkUq?usp=drive_link' },
 };
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
@@ -67,6 +61,7 @@ function parseEmbeddedDriveHtml(html: string): DriveFileEntry[] {
     const rawTitle = match[4]?.trim();
 
     if (!id || !rawUrl || !rawTitle || seenIds.has(id)) continue;
+    if (rawUrl.includes('/drive/folders/') || rawMime.includes('folder')) continue; // never show subfolders
     seenIds.add(id);
 
     files.push({
@@ -127,13 +122,9 @@ async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
   app.get('/api/drive-files', async (req, res) => {
-    const rawTerm = String(req.query.term || 'midterm').toLowerCase();
-    const term: DriveTerm =
-      rawTerm === 'finalterm'
-        ? 'finalterm'
-        : rawTerm === 'practicepapers'
-          ? 'practicepapers'
-          : 'midterm';
+    const rawTerm = String(req.query.section || req.query.term || 'handouts').toLowerCase();
+    const legacy: Record<string, DriveTerm> = { midterm: 'midterm-preparation', finalterm: 'finalterm-preparation', practicepapers: 'midterm-practice-papers' };
+    const term: DriveTerm = (rawTerm in FOLDER_CONFIG ? rawTerm : legacy[rawTerm] || 'handouts') as DriveTerm;
     const { folderUrl } = FOLDER_CONFIG[term];
 
     try {
@@ -219,6 +210,25 @@ async function startServer() {
     }
   });
 
+
+  app.get('/api/view', async (req, res) => {
+    const id = String(req.query.id || '').trim();
+    if (!/^[a-zA-Z0-9_-]{10,80}$/.test(id)) { res.status(400).json({ error: 'Invalid file ID.' }); return; }
+    const driveDownloadUrl = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
+    try {
+      const upstream = await fetch(driveDownloadUrl, { redirect: 'follow', headers: { 'User-Agent': 'LearnNova-Portal/1.0' } });
+      const contentType = upstream.headers.get('content-type') || '';
+      if (!upstream.ok || !upstream.body) { res.redirect(`https://drive.google.com/file/d/${encodeURIComponent(id)}/view`); return; }
+      if (!(contentType.includes('text/html') || contentType.includes('application/octet-stream'))) { res.redirect(`https://drive.google.com/file/d/${encodeURIComponent(id)}/view`); return; }
+      const html = await upstream.text();
+      if (!/^\s*(<!doctype html|<html)/i.test(html)) { res.redirect(`https://drive.google.com/file/d/${encodeURIComponent(id)}/view`); return; }
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Content-Disposition', 'inline');
+      res.setHeader('Content-Security-Policy', 'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals');
+      res.status(200).send(html);
+    } catch { res.redirect(`https://drive.google.com/file/d/${encodeURIComponent(id)}/view`); }
+  });
+
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -236,10 +246,6 @@ async function startServer() {
 
   app.listen(port, '0.0.0.0', () => {
     console.log(`LearnNova server running on http://0.0.0.0:${port}`);
-    // Warm Drive cache in background so tab switching is instant
-    void fetchDriveFolderFiles('midterm').catch(() => {});
-    void fetchDriveFolderFiles('finalterm').catch(() => {});
-    void fetchDriveFolderFiles('practicepapers').catch(() => {});
   });
 }
 
