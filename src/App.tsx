@@ -1,154 +1,128 @@
-import { useEffect, useMemo, useState } from 'react';
-import {
-  BookOpen,
-  Download,
-  ExternalLink,
-  FileText,
-  FolderOpen,
-  MessageSquare,
-  Search,
-  Star,
-  Users,
-  X,
-} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Award, BookOpen, ChevronDown, ClipboardList, Crown, Download, ExternalLink, FileText, FolderOpen, HeartHandshake, MessageSquare, Scale, Search, Share2, Star, Users, X } from 'lucide-react';
 import { FloatingWhatsAppButton } from './components/FloatingWhatsAppButton';
-import {
-  BRAND,
-  DriveFileItem,
-  ExamTerm,
-  LINKS,
-  QUICK_LINKS,
-  TERM_SECTIONS,
-  getRequestFileWhatsAppUrl,
-  getTermLabel,
-} from './data/learnnovaConfig';
+import { BRAND, DriveFileItem, FOUNDER, LINKS, MAIN_TABS, MainGroup, QUICK_LINKS, SECTIONS, SectionId, TEAM_MEMBERS, getRequestFileWhatsAppUrl, getShareWhatsAppUrl, getWhatsAppContactUrl, sectionFullLabel } from './data/learnnovaConfig';
 
-interface TermState {
-  files: DriveFileItem[];
-  loading: boolean;
-  error: string | null;
-}
-
-const INITIAL_TERM_STATE: TermState = {
-  files: [],
-  loading: true,
-  error: null,
+interface SectionState { files: DriveFileItem[]; loading: boolean; error: string | null; }
+const INIT: SectionState = { files: [], loading: false, error: null };
+const QUICK_LINK_ICONS = { 'Join WhatsApp Channel': Users, 'Access Drive': FolderOpen, Reviews: Star, 'Preparation Files Guide': FileText, 'Handwritten Notes Guide': BookOpen } as const;
+const norm = (v: string) => v.toLowerCase().replace(/[\s\-_]+/g, '');
+const downloadUrl = (f: DriveFileItem) => `/api/download?id=${encodeURIComponent(f.id)}&name=${encodeURIComponent(f.name)}`;
+const viewUrl = (f: DriveFileItem) => isHtml(f) ? `/api/view?id=${encodeURIComponent(f.id)}&name=${encodeURIComponent(f.name)}` : f.url;
+const splitCode = (name: string) => { const m = name.match(/^([A-Za-z]{2,4}\d{3,4}[A-Za-z]?)\b\s*(.*)$/); return m ? { code: m[1].toUpperCase(), rest: m[2] } : { code: '', rest: name }; };
+const isHtml = (f: DriveFileItem) => (f.mimeType||'').toLowerCase()==='text/html' || /\.html?$/.test(f.name.trim().toLowerCase());
+const matches = (name: string, q: string) => name.toLowerCase().includes(q) || norm(name).includes(norm(q));
+const shortLabel = (label: string) => label.replace('Premium ', '').replace(' and ', ' & ');
+type View = 'files' | 'team' | 'terms';
+const viewFromHash = (): View => window.location.hash === '#team' ? 'team' : window.location.hash === '#terms' ? 'terms' : 'files';
+const initials = (name: string) => {
+  const words = name.replace(/[^A-Za-z ]/g, ' ').split(/\s+/).filter(Boolean);
+  if (!words.length) return '?';
+  return (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
 };
 
-const QUICK_LINK_ICONS = {
-  'Join WhatsApp Group': Users,
-  'Access Drive': FolderOpen,
-  Reviews: Star,
-  'Preparation Files Guide': FileText,
-  'Handwritten Notes Guide': BookOpen,
-} as const;
-
-function normalizeForMatch(value: string): string {
-  return value.toLowerCase().replace(/\s+/g, '');
-}
-
-function getDownloadUrl(file: DriveFileItem): string {
-  return `/api/download?id=${encodeURIComponent(file.id)}&name=${encodeURIComponent(file.name)}`;
-}
-
-function isHtmlFile(file: DriveFileItem): boolean {
-  const mime = (file.mimeType || '').toLowerCase();
-  const name = file.name.trim().toLowerCase();
-  return mime === 'text/html' || name.endsWith('.html') || name.endsWith('.htm');
-}
-
 export default function App() {
-  const [activeTerm, setActiveTerm] = useState<ExamTerm>('midterm');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [termData, setTermData] = useState<Record<ExamTerm, TermState>>({
-    midterm: INITIAL_TERM_STATE,
-    finalterm: INITIAL_TERM_STATE,
-    practicepapers: INITIAL_TERM_STATE,
-  });
+  // Simple: 3 big buttons only. Search/browse is limited to the selected
+  // group — Handouts = highlighted only, Midterm = all midterm sections
+  // combined, Final Term = all final sections combined. No mixing of terms,
+  // so a student never downloads the wrong term's file.
+  const [view, setView] = useState<View>(() => viewFromHash());
+  const [group, setGroup] = useState<MainGroup>('handouts');
+  const [sectionFilter, setSectionFilter] = useState<'all'|SectionId>('all');
+  const [query, setQuery] = useState('');
+  const [data, setData] = useState<Record<string, SectionState>>(() => Object.fromEntries(SECTIONS.map(s=>[s.id, s.comingSoon?{files:[],loading:false,error:null}:INIT])));
 
   useEffect(() => {
+    const onHash = () => { setView(viewFromHash()); window.scrollTo({ top: 0 }); };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  useEffect(() => {
+    document.title = view === 'team' ? 'Meet the Team — LearnNova' : view === 'terms' ? 'Terms & Conditions · Disclaimer — LearnNova' : 'LearnNova — Learn Smart. Learn Together.';
+  }, [view]);
+
+  const requestedRef = useRef<Set<string>>(new Set());
+  const studyRef = useRef<HTMLElement | null>(null);
+  const searchRef = useRef<HTMLDivElement | null>(null);
+  const [searchBelow, setSearchBelow] = useState(true);
+
+  // Speed: load only the selected group's sections, cache on revisit.
+  useEffect(() => {
+    if (view !== 'files') return;
     let cancelled = false;
-
-    async function loadTerm(term: ExamTerm) {
+    const wanted = SECTIONS.filter(sec => !sec.comingSoon && (group==='handouts' ? sec.group==='main' : sec.group===group) && !requestedRef.current.has(sec.id));
+    wanted.forEach(sec => requestedRef.current.add(sec.id));
+    if (wanted.length) setData(prev => { const next = { ...prev }; wanted.forEach(sec => { next[sec.id] = { ...next[sec.id], loading: true, error: null }; }); return next; });
+    wanted.forEach(async (sec) => {
       try {
-        const res = await fetch(`/api/drive-files?term=${term}`);
-        const data = (await res.json()) as {
-          files?: DriveFileItem[];
-          error?: string;
-        };
-
+        const res = await fetch(`/api/drive-files?section=${sec.id}`);
+        const json = await res.json() as { files?: DriveFileItem[]; error?: string };
         if (cancelled) return;
-
-        if (!res.ok || data.error) {
-          setTermData((prev) => ({
-            ...prev,
-            [term]: {
-              files: [],
-              loading: false,
-              error: data.error || 'Could not load files from Google Drive.',
-            },
-          }));
-          return;
+        if (res.ok && !json.error) {
+          setData(prev => ({ ...prev, [sec.id]: { files: Array.isArray(json.files) ? json.files : [], loading: false, error: null } }));
+        } else {
+          requestedRef.current.delete(sec.id);
+          setData(prev => ({ ...prev, [sec.id]: { files: [], loading: false, error: 'Files abhi load nahi ho sakin. Thodi dair baad dobara try karein, ya Open Drive Folder se le lein.' } }));
         }
-
-        setTermData((prev) => ({
-          ...prev,
-          [term]: {
-            files: Array.isArray(data.files) ? data.files : [],
-            loading: false,
-            error: null,
-          },
-        }));
       } catch {
         if (cancelled) return;
-        setTermData((prev) => ({
-          ...prev,
-          [term]: {
-            files: [],
-            loading: false,
-            error: 'Could not load files from Google Drive.',
-          },
-        }));
+        requestedRef.current.delete(sec.id);
+        setData(prev => ({ ...prev, [sec.id]: { files: [], loading: false, error: 'Files abhi load nahi ho sakin. Thodi dair baad dobara try karein, ya Open Drive Folder se le lein.' } }));
       }
-    }
-
-    void loadTerm('midterm');
-    void loadTerm('finalterm');
-    void loadTerm('practicepapers');
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const currentTermState = termData[activeTerm];
-  const activeSection =
-    TERM_SECTIONS.find((section) => section.id === activeTerm) ??
-    TERM_SECTIONS[0];
-  const fallbackDriveUrl = activeSection.folderUrl;
-  const activeTermLabel = getTermLabel(activeTerm);
-
-  const filteredFiles = useMemo(() => {
-    const raw = searchQuery.trim().toLowerCase();
-    if (!raw) return currentTermState.files;
-
-    const compactQuery = normalizeForMatch(raw);
-    return currentTermState.files.filter((file) => {
-      const nameLower = file.name.toLowerCase();
-      return (
-        nameLower.includes(raw) ||
-        normalizeForMatch(nameLower).includes(compactQuery)
-      );
     });
-  }, [currentTermState.files, searchQuery]);
+    return () => { cancelled = true; };
+  }, [group, view]);
 
-  const showNotFound =
-    !currentTermState.loading &&
-    !currentTermState.error &&
-    filteredFiles.length === 0;
+  // Floating mobile search pill: visible only while search bar is below screen.
+  useEffect(() => {
+    const check = () => {
+      const el = searchRef.current;
+      if (!el) return;
+      setSearchBelow(el.getBoundingClientRect().top > window.innerHeight - 80);
+    };
+    check();
+    window.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('resize', check);
+    return () => { window.removeEventListener('scroll', check); window.removeEventListener('resize', check); };
+  }, [group, view]);
+
+  const groupLabel = MAIN_TABS.find(t=>t.id===group)!.label;
+  const allGroupSections = useMemo(() => SECTIONS.filter(s => group==='handouts' ? s.group==='main' : s.group===group), [group]);
+  const groupSections = useMemo(() => sectionFilter==='all' ? allGroupSections : allGroupSections.filter(s=>s.id===sectionFilter), [allGroupSections, sectionFilter]);
+  const selectedSection = sectionFilter==='all' ? null : allGroupSections.find(s=>s.id===sectionFilter);
+  const scopeLabel = selectedSection ? `${groupLabel} · ${shortLabel(selectedSection.label)}` : groupLabel;
+  const q = query.trim().toLowerCase();
+  const searching = q.length > 0;
+  const anyLoading = groupSections.some(s=>data[s.id]?.loading);
+  const totalFiles = groupSections.reduce((n,s)=>n+(data[s.id]?.files.length||0),0);
+
+  // Results grouped by section, each row labelled with its section type.
+  const groups = useMemo(() => groupSections.map(s => ({
+    section: s,
+    files: (data[s.id]?.files||[]).filter(f=>!searching || matches(f.name,q)),
+    error: data[s.id]?.error || null,
+  })).filter(g => searching ? g.files.length>0 : true), [groupSections, data, q, searching]);
+  const resultCount = groups.reduce((n,g)=>n+g.files.length,0);
+
+  const fileRow = (file: DriveFileItem, label: string) => {
+    const { code, rest } = splitCode(file.name);
+    return (
+    <li key={label+file.id} className="px-3.5 py-2.5 flex items-center justify-between gap-2 sm:gap-3 hover:bg-[#F8F5FD] transition-colors">
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs sm:text-sm text-[#11152C] leading-snug break-words">{code && <strong className="font-extrabold text-[#4C2D82]">{code} </strong>}<span className="font-medium">{rest}</span></span>
+        <span className="mt-1 inline-block px-2 py-0.5 rounded-full bg-[#F2EFF9] border border-[#E2DCEE] text-[10px] font-semibold text-[#5E3A9B]">{label}</span>
+      </span>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <a href={getShareWhatsAppUrl(file.name, label)} target="_blank" rel="noopener noreferrer" aria-label={`Share ${file.name} on WhatsApp`} title="WhatsApp par share karein" className="inline-flex items-center justify-center w-8 h-9 rounded-lg border border-[#DCD6EA] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-[#5E3A9B] transition-all active:scale-[0.95]"><Share2 className="w-3.5 h-3.5" aria-hidden="true"/></a>
+        <a href={viewUrl(file)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-[#DCD6EA] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-xs font-semibold whitespace-nowrap transition-all active:scale-[0.97]"><ExternalLink className="w-3 h-3" aria-hidden="true"/><span>View</span></a>
+        <a href={downloadUrl(file)} download={file.name} className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-gradient-to-b from-[#6B44B0] to-[#563394] hover:from-[#5E3A9B] hover:to-[#47297B] text-white text-xs font-semibold whitespace-nowrap shadow-[0_4px_12px_-4px_rgba(76,45,130,0.5)] transition-all active:scale-[0.97]"><Download className="w-3 h-3" aria-hidden="true"/><span>Download</span></a>
+      </div>
+    </li>
+    );
+  };
 
   return (
-    <div className="min-h-screen bg-white text-[#11152C]">
+    <div className="min-h-screen bg-gradient-to-b from-[#FBF9FE] via-white to-[#F7F3FD] text-[#11152C]">
       <main className="max-w-3xl mx-auto px-4 pt-4 sm:pt-6 pb-20">
         {/* 1. Compact Professional Hero Header with Larger Logo + Mascot */}
         <header className="animate-hero-enter rounded-2xl border border-[#E4DEF2] bg-gradient-to-br from-[#F7F3FD] via-[#FCFBFE] to-[#F3EEFB] px-5 pt-5 pb-0 sm:px-7 sm:pt-6 sm:pb-0 shadow-xs overflow-hidden">
@@ -182,7 +156,7 @@ export default function App() {
                     QUICK_LINK_ICONS[
                       link.label as keyof typeof QUICK_LINK_ICONS
                     ];
-                  const isPrimary = link.label === 'Join WhatsApp Group';
+                  const isPrimary = link.label === 'Join WhatsApp Channel';
                   return (
                     <a
                       key={link.label}
@@ -200,6 +174,10 @@ export default function App() {
                     </a>
                   );
                 })}
+                <a href="#team" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 whitespace-nowrap hover:-translate-y-0.5 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A9B] border border-[#DDD6EE] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-[#11152C] hover:text-[#5E3A9B] shadow-2xs hover:shadow-xs">
+                  <HeartHandshake className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Meet the Team</span>
+                </a>
               </nav>
             </div>
 
@@ -215,165 +193,160 @@ export default function App() {
           </div>
         </header>
 
-        {/* 3. Main Content: Tabs, Search Bar, Compact File List */}
-        <section aria-label="Preparation files" className="mt-5">
-          {/* Midterm / Final Term Tabs + Direct Drive Fallback */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div
-              role="tablist"
-              aria-label="Exam section"
-              className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#F2EFF9] border border-[#E2DCEE]"
-            >
-              {TERM_SECTIONS.map((section) => {
-                const isActive = activeTerm === section.id;
-                return (
-                  <button
-                    key={section.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => setActiveTerm(section.id)}
-                    className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150 whitespace-nowrap cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A9B] ${
-                      isActive
-                        ? 'bg-gradient-to-b from-[#6B44B0] to-[#563394] text-white shadow-xs'
-                        : 'text-[#3D425C] hover:text-[#11152C] hover:bg-white/60'
-                    }`}
-                  >
-                    {section.label}
-                  </button>
-                );
-              })}
+        
+
+        {view === 'team' && (
+          <section aria-label="Meet the Team" className="animate-section-enter mt-5">
+            <a href="#files" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#DDD6EE] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-xs font-bold text-[#4C2D82] transition-all active:scale-[0.97]"><ArrowLeft className="w-3.5 h-3.5" aria-hidden="true"/><span>Back to Files</span></a>
+            <h2 className="mt-4 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#32145F]">Meet the Team</h2>
+            <p className="mt-1 text-sm text-[#474D66]">Ye wo log hain jin ki files se hazaron VU students parh rahe hain. Learn Smart. Learn Together.</p>
+            <div className="mt-4 rounded-2xl bg-gradient-to-br from-[#7148B8] via-[#5E3A9B] to-[#32145F] text-white px-5 py-5 sm:px-6 shadow-[0_12px_28px_-12px_rgba(50,20,95,0.65)] flex items-center gap-4">
+              <span aria-hidden="true" className="flex h-16 w-16 sm:h-20 sm:w-20 shrink-0 items-center justify-center rounded-full bg-white/15 border border-white/30 text-xl sm:text-2xl font-extrabold">{initials(FOUNDER.name)}</span>
+              <span className="min-w-0">
+                <span className="flex flex-wrap items-center gap-2"><span className="text-lg sm:text-2xl font-extrabold leading-tight">{FOUNDER.name}</span><Crown className="w-5 h-5 text-[#FFD166]" aria-hidden="true"/></span>
+                <span className="mt-0.5 block text-sm font-semibold text-white/85">{FOUNDER.role}</span>
+                <span className="mt-2 inline-block px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-xs font-bold">{FOUNDER.files} files</span>
+              </span>
             </div>
-
-            <div className="flex items-center gap-3 text-xs text-[#5E6480]">
-              {!currentTermState.loading && !currentTermState.error && (
-                <span className="tabular-nums font-medium">
-                  {filteredFiles.length}{' '}
-                  {filteredFiles.length === 1 ? 'file' : 'files'}
-                </span>
-              )}
-              <a
-                href={fallbackDriveUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-semibold text-[#5E3A9B] hover:text-[#47297B] hover:underline underline-offset-2 whitespace-nowrap transition-colors"
-              >
-                <span>Open Drive Folder</span>
-                <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
-              </a>
-            </div>
-          </div>
-
-          {/* Compact Search Bar */}
-          <div className="relative mt-2.5">
-            <label htmlFor="file-search" className="sr-only">
-              Search subject name or course code
-            </label>
-            <Search
-              className="w-4 h-4 text-[#5E3A9B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              id="file-search"
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search subject name or code (e.g. CS101, MGT101, ENG101)..."
-              autoComplete="off"
-              className="w-full h-10 pl-10 pr-9 rounded-xl border border-[#DCD6EA] bg-white text-sm text-[#11152C] placeholder:text-[#787E99] shadow-2xs focus:outline-none focus:ring-2 focus:ring-[#5E3A9B] focus:border-[#5E3A9B] transition-shadow duration-150"
-            />
-            {searchQuery.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center rounded-lg text-[#5E6480] hover:text-[#11152C] hover:bg-[#F3F1F8] transition-colors cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-
-          {/* Compact File List / Loading / Error / Not Found */}
-          <div className="mt-2.5">
-            {currentTermState.loading ? (
-              <div className="rounded-xl border border-[#E4E0EE] px-4 py-6 text-center text-sm text-[#5E6480]">
-                Loading {activeTermLabel} files from Google Drive...
-              </div>
-            ) : currentTermState.error ? (
-              <div className="rounded-xl border border-[#E4E0EE] px-4 py-4 flex flex-wrap items-center justify-between gap-3 text-sm">
-                <span className="text-[#474D66]">{currentTermState.error}</span>
-                <a
-                  href={fallbackDriveUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3.5 py-1.5 rounded-lg bg-gradient-to-b from-[#6B44B0] to-[#563394] hover:from-[#5E3A9B] hover:to-[#47297B] text-white text-xs font-semibold shadow-xs transition-all duration-150 active:scale-[0.97] whitespace-nowrap"
-                >
-                  Open Drive Folder
-                </a>
-              </div>
-            ) : showNotFound ? (
-              <div
-                role="status"
-                aria-live="polite"
-                className="animate-hero-enter rounded-xl border border-[#E4E0EE] bg-[#FAF8FE] px-4 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-sm"
-              >
-                <div className="text-[#11152C]">
-                  <span>File not found? Contact us on WhatsApp.</span>{' '}
-                  <span className="font-mono font-semibold tabular-nums text-[#5E3A9B]">
-                    {LINKS.whatsappNumber}
-                  </span>
+            <div className="mt-3 grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
+              {TEAM_MEMBERS.map((m, i) => (
+                <div key={m.name} style={{ animationDelay: `${i * 35}ms` }} className="animate-pill-enter rounded-2xl border border-[#E4DEF2] bg-white px-4 py-4 text-center shadow-2xs hover:border-[#B79FE0] hover:shadow-sm hover:-translate-y-0.5 transition-all">
+                  <span aria-hidden="true" className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-b from-[#7148B8] to-[#4C2D82] text-white text-sm font-extrabold shadow-[0_6px_14px_-6px_rgba(76,45,130,0.6)]">{initials(m.name)}</span>
+                  <span className="mt-2.5 block text-sm font-bold text-[#11152C] leading-tight break-words">{m.name}</span>
+                  <span className="mt-1 inline-block px-2 py-0.5 rounded-full bg-[#F2EFF9] border border-[#E2DCEE] text-[11px] font-semibold text-[#5E3A9B]">{m.files} files</span>
                 </div>
-                <a
-                  href={getRequestFileWhatsAppUrl(searchQuery, activeTerm)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-b from-[#138D53] to-[#0D6B3E] hover:from-[#0F7A47] hover:to-[#0A5732] text-white text-xs font-semibold shadow-xs hover:shadow-sm hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-150 whitespace-nowrap shrink-0"
-                >
-                  <MessageSquare className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Request File</span>
-                </a>
+              ))}
+            </div>
+            <p className="mt-4 text-center text-xs text-[#787E99]">Har naam waisa hi hai jaisa file par credit hai. Shukriya team! ❤️</p>
+          </section>
+        )}
+
+        {view === 'terms' && (
+          <section aria-label="Terms and Conditions and Disclaimer" className="animate-section-enter mt-5">
+            <a href="#files" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#DDD6EE] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-xs font-bold text-[#4C2D82] transition-all active:scale-[0.97]"><ArrowLeft className="w-3.5 h-3.5" aria-hidden="true"/><span>Back to Files</span></a>
+            <h2 className="mt-4 flex items-center gap-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#32145F]"><Scale className="w-7 h-7 text-[#5E3A9B]" aria-hidden="true"/>Terms &amp; Conditions</h2>
+            <div className="mt-4 rounded-2xl border border-[#E4DEF2] bg-white px-5 py-5 shadow-2xs space-y-4 text-sm leading-relaxed text-[#333A55]">
+              <p><strong className="text-[#32145F]">1. What LearnNova is.</strong> LearnNova is a free study-help platform made by students, for Virtual University (VU) students. By using this website and downloading files, you agree to these terms.</p>
+              <p><strong className="text-[#32145F]">2. Free for personal study.</strong> All files are free for your own study. You may share the website and WhatsApp Channel links with other students. You may not sell these files, upload them as your own work, or remove the LearnNova name and author credits from them.</p>
+              <p><strong className="text-[#32145F]">3. Ownership.</strong> Preparation files, practice papers, highlighted handouts and notes belong to LearnNova and their named authors. Course names, subject codes and official handout content belong to Virtual University of Pakistan and their respective owners.</p>
+              <p><strong className="text-[#32145F]">4. External links.</strong> Files are stored on Google Drive and updates are shared on our WhatsApp Channel. We are not responsible for the availability or policies of Google, WhatsApp, or any other external service.</p>
+              <p><strong className="text-[#32145F]">5. Changes.</strong> We may update files, sections and these terms at any time without notice. Continued use of the website means you accept the updated terms.</p>
+            </div>
+            <h2 className="mt-7 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#32145F]">Disclaimer</h2>
+            <div className="mt-4 rounded-2xl border border-[#E4DEF2] bg-white px-5 py-5 shadow-2xs space-y-4 text-sm leading-relaxed text-[#333A55]">
+              <p><strong className="text-[#32145F]">1. Not official.</strong> LearnNova is not affiliated with, endorsed by, or connected to Virtual University of Pakistan. This is an independent student help platform.</p>
+              <p><strong className="text-[#32145F]">2. Study help only.</strong> Our files are made to help you understand and revise. They are not a replacement for official VU handouts, lectures, LMS announcements, or your own study.</p>
+              <p><strong className="text-[#32145F]">3. Accuracy.</strong> We try our best to keep every file correct and updated, but we do not guarantee that any file is complete, error-free, or matches your current syllabus or paper pattern. If anything differs, the official VU handouts and LMS instructions always prevail — please follow those.</p>
+              <p><strong className="text-[#32145F]">4. Your responsibility.</strong> How you use these files, and your exam preparation and results, are your own responsibility. LearnNova and its team are not liable for any loss or marks affected by using this material.</p>
+              <p><strong className="text-[#32145F]">5. Report a mistake.</strong> If you find an error in any file, <a href={getWhatsAppContactUrl()} target="_blank" rel="noopener noreferrer" className="font-bold text-[#5E3A9B] hover:underline underline-offset-2">tell us on WhatsApp</a> so we can fix it for everyone.</p>
+            </div>
+          </section>
+        )}
+
+        {view === 'files' && (
+        <section ref={studyRef} aria-label="Study files" className="mt-5 scroll-mt-4">
+          {/* 3 MAIN sections — normal size, distinct from subsection pills */}
+          <div role="radiogroup" aria-label="Select Handouts, Midterm or Final Term" className="grid grid-cols-3 gap-2 sm:gap-3">
+            {MAIN_TABS.map(t => {
+              const selected = group===t.id;
+              const Icon = t.id==='handouts' ? BookOpen : t.id==='midterm' ? ClipboardList : Award;
+              return (
+                <button key={t.id} type="button" role="radio" aria-checked={selected}
+                  onClick={()=>{setGroup(t.id); setSectionFilter('all');}}
+                  className={`min-h-11 px-2 py-2 rounded-xl text-sm sm:text-base font-bold leading-tight text-center cursor-pointer border transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A9B] focus-visible:ring-offset-2 ${selected ? 'bg-gradient-to-b from-[#7148B8] to-[#4C2D82] border-[#4C2D82] text-white shadow-[0_6px_16px_-6px_rgba(76,45,130,0.55)]' : 'bg-[#F5F1FC] border-[#DDD2F2] text-[#4C2D82] shadow-2xs hover:bg-[#EFE8FA] hover:border-[#B79FE0] hover:shadow-sm'}`}>
+                  <span className="flex items-center justify-center gap-1.5 sm:gap-2">
+                    <Icon className={`w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 transition-transform duration-200 ${selected ? 'scale-110' : ''}`} aria-hidden="true"/>
+                    <span>{t.id==='handouts' ? 'Handouts' : t.label}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {group!=='handouts' && (
+            <div key={group} className="animate-section-enter mt-3 rounded-2xl border border-[#E9E2F6] bg-[#FAF8FE] px-3 py-2.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#8A7BB5]">{groupLabel} sections</p>
+              <div role="radiogroup" aria-label={`Select ${groupLabel} section`} className="mt-2 flex flex-wrap gap-1.5">
+                {[{id:'all' as const, label:`All ${groupLabel}`, soon:false}, ...allGroupSections.map(s=>({id:s.id as 'all'|SectionId, label:shortLabel(s.label), soon:!!s.comingSoon}))].map((item, i) => {
+                  const selected = sectionFilter===item.id;
+                  return (
+                    <button key={item.id} type="button" role="radio" aria-checked={selected} onClick={()=>setSectionFilter(item.id)}
+                      style={{animationDelay:`${i*35}ms`}}
+                      className={`animate-pill-enter min-h-9 px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-semibold cursor-pointer border transition-all duration-200 ease-out hover:-translate-y-px active:translate-y-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A9B] ${selected ? 'bg-white border-[#5E3A9B] text-[#4C2D82] shadow-[0_4px_12px_-4px_rgba(94,58,155,0.45)]' : 'bg-transparent border-[#E0D7F0] text-[#6B6486] hover:bg-white hover:border-[#B79FE0] hover:text-[#4C2D82]'}`}>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full transition-all duration-200 ${selected ? 'bg-[#5E3A9B] scale-125' : 'bg-[#C9BCE6]'}`}/>
+                        {item.label}{item.soon ? ' · Soon' : ''}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-            ) : (
-              <ul className="rounded-xl border border-[#E4E0EE] bg-white divide-y divide-[#EFEBF7] overflow-hidden shadow-2xs">
-                {filteredFiles.map((file) => (
-                  <li
-                    key={file.id}
-                    className="px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-[#F8F5FD] transition-colors duration-100"
-                  >
-                    <span className="text-xs sm:text-sm font-medium text-[#11152C] leading-snug break-words min-w-0">
-                      {file.name}
-                    </span>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {!isHtmlFile(file) && (
-                        <a
-                          href={file.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#DCD6EA] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-[#11152C] hover:text-[#5E3A9B] text-xs font-semibold shadow-2xs hover:-translate-y-[1px] active:scale-[0.97] whitespace-nowrap transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A9B]"
-                        >
-                          <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
-                          <span>View</span>
-                        </a>
-                      )}
-                      <a
-                        href={getDownloadUrl(file)}
-                        download={file.name}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gradient-to-b from-[#6B44B0] to-[#563394] hover:from-[#5E3A9B] hover:to-[#47297B] text-white text-xs font-semibold shadow-xs hover:shadow-sm hover:-translate-y-[1px] active:scale-[0.97] whitespace-nowrap transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A9B]"
-                      >
-                        <Download className="w-3 h-3 shrink-0" aria-hidden="true" />
-                        <span>Download</span>
-                      </a>
-                    </div>
-                  </li>
+            </div>
+          )}
+
+          <div ref={searchRef} className="relative mt-3">
+            <label htmlFor="file-search" className="sr-only">Search subject code in {scopeLabel}</label>
+            <Search className="w-4 h-4 text-[#5E3A9B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"/>
+            <input id="file-search" type="search" value={query} onChange={e=>setQuery(e.target.value.toUpperCase())} placeholder={`Search in ${scopeLabel} — e.g. CS101...`} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false}
+              className="w-full h-12 pl-10 pr-9 rounded-xl border border-[#DCD6EA] bg-white text-sm uppercase placeholder:normal-case placeholder:text-[#787E99] shadow-2xs focus:outline-none focus:ring-2 focus:ring-[#5E3A9B] focus:border-[#5E3A9B]"/>
+            {query && <button type="button" onClick={()=>setQuery('')} aria-label="Clear search" className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center rounded-lg text-[#5E6480] hover:bg-[#F3F1F8] cursor-pointer"><X className="w-3.5 h-3.5" aria-hidden="true"/></button>}
+          </div>
+          <p className="mt-2 text-xs text-[#5E6480]">
+            {anyLoading ? `Loading ${scopeLabel} files...`
+              : searching ? `${resultCount} result${resultCount===1?'':'s'} in ${scopeLabel} for "${query.trim()}"`
+              : `${totalFiles} files in ${scopeLabel} — apna subject search karein`}
+          </p>
+
+          <div key={`${group}-${sectionFilter}`} className="animate-section-enter mt-3 space-y-5">
+            {searching && resultCount===0 && !anyLoading && !selectedSection?.comingSoon ? (
+              <div role="status" className="rounded-xl border border-[#E4E0EE] bg-[#FAF8FE] px-4 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-sm">
+                <div>File not found in {scopeLabel}? Contact us on WhatsApp. <span className="font-mono font-semibold text-[#5E3A9B]">{LINKS.whatsappNumber}</span></div>
+                <a href={getRequestFileWhatsAppUrl(query, scopeLabel)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-b from-[#138D53] to-[#0D6B3E] text-white text-xs font-semibold whitespace-nowrap shrink-0"><MessageSquare className="w-3.5 h-3.5" aria-hidden="true"/><span>Request File</span></a>
+              </div>
+            ) : anyLoading && totalFiles===0 ? (
+              <div aria-label="Files load ho rahi hain" className="rounded-xl border border-[#E4E0EE] bg-white divide-y divide-[#EFEBF7] overflow-hidden shadow-2xs">
+                {[0,1,2,3,4].map(i => (
+                  <div key={i} className="px-3.5 py-3 flex items-center justify-between gap-3 animate-pulse">
+                    <span className="min-w-0 flex-1"><span className="block h-3.5 w-2/3 rounded bg-[#E9E2F6]"/><span className="mt-2 block h-3 w-1/3 rounded-full bg-[#F2EFF9]"/></span>
+                    <span className="flex gap-1.5 shrink-0"><span className="block h-9 w-14 rounded-lg bg-[#EFE8FA]"/><span className="block h-9 w-20 rounded-lg bg-[#DDD2F2]"/></span>
+                  </div>
                 ))}
-              </ul>
-            )}
+              </div>
+            ) : selectedSection?.comingSoon ? (
+              <div className="rounded-xl border border-[#E4E0EE] bg-[#FAF8FE] px-4 py-4 text-center text-sm text-[#5E6480]">{sectionFullLabel(selectedSection)} — Coming Soon</div>
+            ) : groups.map(g => (
+              <div key={g.section.id}>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-[#5E3A9B]">{group==='handouts' ? g.section.label : shortLabel(g.section.label)} · {g.files.length}</h3>
+                  {!g.section.comingSoon && g.files.length>0 && <a href={g.section.folderUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E3A9B] hover:underline underline-offset-2 whitespace-nowrap"><span>Open Drive Folder</span><ExternalLink className="w-3 h-3" aria-hidden="true"/></a>}
+                </div>
+                {g.error ? (
+                  <div className="rounded-xl border border-[#E4E0EE] px-4 py-4 text-sm text-[#474D66]">{g.error}</div>
+                ) : g.files.length===0 ? (
+                  <div className="rounded-xl border border-[#E4E0EE] bg-[#FAF8FE] px-4 py-4 text-center text-sm text-[#5E6480]">{sectionFullLabel(g.section)} — Coming Soon</div>
+                ) : (
+                  <ul className="rounded-xl border border-[#E4E0EE] bg-white divide-y divide-[#EFEBF7] overflow-hidden shadow-2xs">
+                    {g.files.map(f=>fileRow(f, group==='handouts' ? 'Highlighted Handouts' : `${groupLabel} · ${shortLabel(g.section.label)}`))}
+                  </ul>
+                )}
+              </div>
+            ))}
           </div>
         </section>
+        )}
+        <footer className="mt-10 pb-2 text-center text-sm text-[#5E6480]">
+          Made with <span className="animate-heartbeat inline-block" role="img" aria-label="love">❤️</span> by <span className="font-semibold text-[#5E3A9B]">M. Mubashir Ali</span>
+          <span className="mt-2 block"><a href={LINKS.whatsappChannel} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#5E3A9B] hover:underline underline-offset-2">Join LearnNova WhatsApp Channel</a></span>
+          <span className="mt-2 block text-xs"><a href="#terms" className="font-semibold text-[#5E6480] hover:text-[#5E3A9B] hover:underline underline-offset-2">Terms &amp; Conditions</a><span aria-hidden="true" className="mx-1.5 text-[#C9BCE6]">·</span><a href="#terms" className="font-semibold text-[#5E6480] hover:text-[#5E3A9B] hover:underline underline-offset-2">Disclaimer</a></span>
+        </footer>
       </main>
-
-      <FloatingWhatsAppButton />
+      {view === 'files' && searchBelow && (
+        <button type="button" onClick={() => studyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          className="sm:hidden fixed bottom-[4.5rem] left-1/2 -translate-x-1/2 z-40 inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-gradient-to-b from-[#7148B8] to-[#4C2D82] text-white text-xs font-bold shadow-lg shadow-[#4C2D82]/30 active:scale-[0.96] transition-all whitespace-nowrap">
+          <span>Search karein</span><ChevronDown className="w-4 h-4 animate-bounce" aria-hidden="true"/>
+        </button>
+      )}
+      {view === 'files' && <FloatingWhatsAppButton />}
     </div>
   );
 }
