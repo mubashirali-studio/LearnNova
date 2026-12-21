@@ -14,7 +14,12 @@ const isHtml = (f: DriveFileItem) => (f.mimeType||'').toLowerCase()==='text/html
 const matches = (name: string, q: string) => name.toLowerCase().includes(q) || norm(name).includes(norm(q));
 const shortLabel = (label: string) => label.replace('Premium ', '').replace(' and ', ' & ');
 type View = 'files' | 'team' | 'terms';
-const viewFromHash = (): View => window.location.hash === '#team' ? 'team' : window.location.hash === '#terms' ? 'terms' : 'files';
+const viewFromHash = (): View => {
+  const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+  if (path === '/team' || window.location.hash === '#team') return 'team';
+  if (path === '/terms-conditions' || window.location.hash === '#terms') return 'terms';
+  return 'files';
+};
 // Direct section links students can be sent straight to.
 const GROUP_PATHS: Record<MainGroup, string> = { handouts: '/highlighted-handouts', midterm: '/midterm-files', finalterm: '/finalterm-files' };
 const groupFromPath = (): MainGroup => {
@@ -182,7 +187,7 @@ export default function App() {
                     </a>
                   );
                 })}
-                <a href="#team" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 whitespace-nowrap hover:-translate-y-0.5 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A9B] border border-[#DDD6EE] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-[#11152C] hover:text-[#5E3A9B] shadow-2xs hover:shadow-xs">
+                <a href="/team" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 whitespace-nowrap hover:-translate-y-0.5 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A9B] border border-[#DDD6EE] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-[#11152C] hover:text-[#5E3A9B] shadow-2xs hover:shadow-xs">
                   <HeartHandshake className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Meet the Team</span>
                 </a>
@@ -205,7 +210,7 @@ export default function App() {
 
         {view === 'team' && (
           <section aria-label="Meet the Team" className="animate-section-enter mt-5">
-            <a href="#files" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#DDD6EE] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-xs font-bold text-[#4C2D82] transition-all active:scale-[0.97]"><ArrowLeft className="w-3.5 h-3.5" aria-hidden="true"/><span>Back to Files</span></a>
+            <a href="/" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#DDD6EE] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-xs font-bold text-[#4C2D82] transition-all active:scale-[0.97]"><ArrowLeft className="w-3.5 h-3.5" aria-hidden="true"/><span>Back to Files</span></a>
             <h2 className="mt-4 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#32145F]">Meet the Team</h2>
             <p className="mt-1 text-sm text-[#474D66]">The people whose files help thousands of VU students prepare. Learn Smart. Learn Together.</p>
             <div className="mt-4 grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
@@ -226,7 +231,7 @@ export default function App() {
 
         {view === 'terms' && (
           <section aria-label="Terms and Conditions and Disclaimer" className="animate-section-enter mt-5">
-            <a href="#files" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#DDD6EE] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-xs font-bold text-[#4C2D82] transition-all active:scale-[0.97]"><ArrowLeft className="w-3.5 h-3.5" aria-hidden="true"/><span>Back to Files</span></a>
+            <a href="/" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#DDD6EE] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-xs font-bold text-[#4C2D82] transition-all active:scale-[0.97]"><ArrowLeft className="w-3.5 h-3.5" aria-hidden="true"/><span>Back to Files</span></a>
             <h2 className="mt-4 flex items-center gap-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#32145F]"><Scale className="w-7 h-7 text-[#5E3A9B]" aria-hidden="true"/>Terms &amp; Conditions</h2>
             <div className="mt-4 rounded-2xl border border-[#E4DEF2] bg-white px-5 py-5 shadow-2xs space-y-4 text-sm leading-relaxed text-[#333A55]">
               <p><strong className="text-[#32145F]">1. What LearnNova is.</strong> LearnNova is a free study-help platform made by students, for Virtual University (VU) students. By using this website and downloading files, you agree to these terms.</p>
@@ -340,7 +345,7 @@ export default function App() {
         <footer className="mt-10 pb-2 text-center text-sm text-[#5E6480]">
           Made with <span className="animate-heartbeat inline-block" role="img" aria-label="love">❤️</span> by <span className="font-semibold text-[#5E3A9B]">M. Mubashir Ali</span>
           <span className="mt-2 block"><a href={LINKS.whatsappChannel} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#5E3A9B] hover:underline underline-offset-2">Join LearnNova WhatsApp Channel</a></span>
-          <span className="mt-2 block text-xs"><a href="#terms" className="font-semibold text-[#5E6480] hover:text-[#5E3A9B] hover:underline underline-offset-2">Terms &amp; Conditions</a><span aria-hidden="true" className="mx-1.5 text-[#C9BCE6]">·</span><a href="#terms" className="font-semibold text-[#5E6480] hover:text-[#5E3A9B] hover:underline underline-offset-2">Disclaimer</a></span>
+          <span className="mt-2 block text-xs"><a href="/terms-conditions" className="font-semibold text-[#5E6480] hover:text-[#5E3A9B] hover:underline underline-offset-2">Terms &amp; Conditions</a><span aria-hidden="true" className="mx-1.5 text-[#C9BCE6]">·</span><a href="/terms-conditions" className="font-semibold text-[#5E6480] hover:text-[#5E3A9B] hover:underline underline-offset-2">Disclaimer</a></span>
         </footer>
       </main>
       {view === 'files' && searchBelow && (
