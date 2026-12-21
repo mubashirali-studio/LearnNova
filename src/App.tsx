@@ -15,6 +15,12 @@ const matches = (name: string, q: string) => name.toLowerCase().includes(q) || n
 const shortLabel = (label: string) => label.replace('Premium ', '').replace(' and ', ' & ');
 type View = 'files' | 'team' | 'terms';
 const viewFromHash = (): View => window.location.hash === '#team' ? 'team' : window.location.hash === '#terms' ? 'terms' : 'files';
+// Direct section links students can be sent straight to.
+const GROUP_PATHS: Record<MainGroup, string> = { handouts: '/highlighted-handouts', midterm: '/midterm-files', finalterm: '/finalterm-files' };
+const groupFromPath = (): MainGroup => {
+  const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+  return (Object.entries(GROUP_PATHS).find(([, v]) => v === path)?.[0] as MainGroup) || 'handouts';
+};
 const initials = (name: string) => {
   const words = name.replace(/[^A-Za-z ]/g, ' ').split(/\s+/).filter(Boolean);
   if (!words.length) return '?';
@@ -27,19 +33,21 @@ export default function App() {
   // combined, Final Term = all final sections combined. No mixing of terms,
   // so a student never downloads the wrong term's file.
   const [view, setView] = useState<View>(() => viewFromHash());
-  const [group, setGroup] = useState<MainGroup>('handouts');
+  const [group, setGroup] = useState<MainGroup>(() => groupFromPath());
   const [sectionFilter, setSectionFilter] = useState<'all'|SectionId>('all');
   const [query, setQuery] = useState('');
   const [data, setData] = useState<Record<string, SectionState>>(() => Object.fromEntries(SECTIONS.map(s=>[s.id, s.comingSoon?{files:[],loading:false,error:null}:INIT])));
 
   useEffect(() => {
     const onHash = () => { setView(viewFromHash()); window.scrollTo({ top: 0 }); };
+    const onPop = () => { setView(viewFromHash()); setGroup(groupFromPath()); setSectionFilter('all'); };
     window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    window.addEventListener('popstate', onPop);
+    return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('popstate', onPop); };
   }, []);
   useEffect(() => {
-    document.title = view === 'team' ? 'Meet the Team — LearnNova' : view === 'terms' ? 'Terms & Conditions · Disclaimer — LearnNova' : 'LearnNova — Learn Smart. Learn Together.';
-  }, [view]);
+    document.title = view === 'team' ? 'Meet the Team — LearnNova' : view === 'terms' ? 'Terms & Conditions · Disclaimer — LearnNova' : group === 'midterm' ? 'Midterm Files — LearnNova' : group === 'finalterm' ? 'Final Term Files — LearnNova' : 'Highlighted Handouts — LearnNova';
+  }, [view, group]);
 
   const requestedRef = useRef<Set<string>>(new Set());
   const studyRef = useRef<HTMLElement | null>(null);
@@ -247,7 +255,7 @@ export default function App() {
               const Icon = t.id==='handouts' ? BookOpen : t.id==='midterm' ? ClipboardList : Award;
               return (
                 <button key={t.id} type="button" role="radio" aria-checked={selected}
-                  onClick={()=>{setGroup(t.id); setSectionFilter('all');}}
+                  onClick={()=>{setGroup(t.id); setSectionFilter('all'); window.history.pushState(null, '', GROUP_PATHS[t.id]);}}
                   className={`min-h-11 px-2 py-2 rounded-xl text-sm sm:text-base font-bold leading-tight text-center cursor-pointer border transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A9B] focus-visible:ring-offset-2 ${selected ? 'bg-gradient-to-b from-[#7148B8] to-[#4C2D82] border-[#4C2D82] text-white shadow-[0_6px_16px_-6px_rgba(76,45,130,0.55)]' : 'bg-[#F5F1FC] border-[#DDD2F2] text-[#4C2D82] shadow-2xs hover:bg-[#EFE8FA] hover:border-[#B79FE0] hover:shadow-sm'}`}>
                   <span className="flex items-center justify-center gap-1.5 sm:gap-2">
                     <Icon className={`w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 transition-transform duration-200 ${selected ? 'scale-110' : ''}`} aria-hidden="true"/>
