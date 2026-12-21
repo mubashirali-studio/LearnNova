@@ -40,25 +40,25 @@ export const QUICK_LINKS = [
 // Meet the Team (user-approved 2026-12-21): file makers with 3+ credited
 // files on the website, counted from live filename credits. Hamzii includes
 // Hmzii/Hmziii credits (one person, user confirmed). Founder always first.
-export const FOUNDER = { name: 'M. Mubashir Ali', role: 'Founder & Head', files: 958 } as const;
-export const TEAM_MEMBERS: Array<{ name: string; files: number }> = [
-  { name: 'Maira', files: 31 },
-  { name: 'Self Sufficient', files: 29 },
-  { name: 'Hamzii', files: 27 },
-  { name: 'Dua', files: 24 },
-  { name: 'Abdulrehman', files: 11 },
-  { name: 'Ashii', files: 10 },
-  { name: 'Faakhir Ali', files: 10 },
-  { name: 'Fi@', files: 8 },
-  { name: '$ilent $park', files: 7 },
-  { name: 'Azazel', files: 7 },
-  { name: 'Dream Catcher', files: 7 },
-  { name: 'Tazii', files: 6 },
-  { name: 'Mirhaal Khan', files: 5 },
-  { name: 'Mam Sawera', files: 4 },
-  { name: 'Menahil', files: 4 },
-  { name: 'Iqra Shareef', files: 3 },
-  { name: 'Nimra', files: 3 },
+export const FOUNDER = { name: 'M. Mubashir Ali', role: 'Visionary', files: 958, avatar: '/assets/team/mubashir.svg' } as const;
+export const TEAM_MEMBERS: Array<{ name: string; files: number; avatar: string }> = [
+  { name: 'Maira', files: 31, avatar: '/assets/team/maira.svg' },
+  { name: 'Self Sufficient', files: 29, avatar: '/assets/team/self-sufficient.svg' },
+  { name: 'Hamzii', files: 27, avatar: '/assets/team/hamzii.svg' },
+  { name: 'Dua', files: 24, avatar: '/assets/team/dua.svg' },
+  { name: 'Abdulrehman', files: 11, avatar: '/assets/team/abdulrehman.svg' },
+  { name: 'Ashii', files: 10, avatar: '/assets/team/ashii.svg' },
+  { name: 'Faakhir Ali', files: 10, avatar: '/assets/team/faakhir.svg' },
+  { name: 'Fi@', files: 8, avatar: '/assets/team/fia.svg' },
+  { name: '$ilent $park', files: 7, avatar: '/assets/team/silent-spark.svg' },
+  { name: 'Azazel', files: 7, avatar: '/assets/team/azazel.svg' },
+  { name: 'Dream Catcher', files: 7, avatar: '/assets/team/dream-catcher.svg' },
+  { name: 'Tazii', files: 6, avatar: '/assets/team/tazii.svg' },
+  { name: 'Mirhaal Khan', files: 5, avatar: '/assets/team/mirhaal.svg' },
+  { name: 'Mam Sawera', files: 4, avatar: '/assets/team/sawera.svg' },
+  { name: 'Menahil', files: 4, avatar: '/assets/team/menahil.svg' },
+  { name: 'Iqra Shareef', files: 3, avatar: '/assets/team/iqra.svg' },
+  { name: 'Nimra', files: 3, avatar: '/assets/team/nimra.svg' },
 ];
 export function sectionFullLabel(s: Section): string {
   if (s.group==='main') return s.label;
