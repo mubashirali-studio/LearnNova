@@ -66,15 +66,15 @@ export function sectionFullLabel(s: Section): string {
 }
 export function getRequestFileWhatsAppUrl(query: string, sectionLabel: string): string {
   const t=query.trim();
-  const msg=t?`Assalamualaikum LearnNova! I searched for "${t}" (${sectionLabel}) but couldn't find the file. Please help me.`:`Assalamualaikum LearnNova! I couldn't find my ${sectionLabel} file. Please help me.`;
+  const msg=t?`Hello LearnNova! I searched for "${t}" (${sectionLabel}) but couldn't find the file. Please help me.`:`Hello LearnNova! I couldn't find my ${sectionLabel} file. Please help me.`;
   return `${LINKS.whatsappBase}?text=${encodeURIComponent(msg)}`;
 }
 export function getWhatsAppContactUrl(): string {
-  const msg = 'Assalamualaikum LearnNova! I need help finding my preparation file.';
+  const msg = 'Hello LearnNova! I need help finding my preparation file.';
   return `${LINKS.whatsappBase}?text=${encodeURIComponent(msg)}`;
 }
 
 export function getShareWhatsAppUrl(fileName: string, sectionLabel: string): string {
-  const msg = `${fileName} (${sectionLabel}) — LearnNova se free download karein: ${LINKS.website}\nJoin LearnNova WhatsApp Channel: ${LINKS.whatsappChannel}`;
+  const msg = `${fileName} (${sectionLabel}) — Download it free from LearnNova: ${LINKS.website}\nJoin LearnNova WhatsApp Channel: ${LINKS.whatsappChannel}`;
   return `https://wa.me/?text=${encodeURIComponent(msg)}`;
 }
