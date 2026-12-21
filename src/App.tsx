@@ -125,10 +125,12 @@ export default function App() {
         <span className="block text-xs sm:text-sm text-[#11152C] leading-snug break-words">{code && <strong className="font-extrabold text-[#4C2D82]">{code} </strong>}<span className="font-medium">{rest}</span></span>
         <span className="mt-1 inline-block px-2 py-0.5 rounded-full bg-[#F2EFF9] border border-[#E2DCEE] text-[10px] font-semibold text-[#5E3A9B]">{label}</span>
       </span>
-      <div className="flex items-center gap-1.5 shrink-0">
-        <a href={getShareWhatsAppUrl(file.name, label)} target="_blank" rel="noopener noreferrer" aria-label={`Share ${file.name} on WhatsApp`} title="Share on WhatsApp" className="inline-flex items-center justify-center w-8 h-9 rounded-lg border border-[#DCD6EA] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-[#5E3A9B] transition-all active:scale-[0.95]"><Share2 className="w-3.5 h-3.5" aria-hidden="true"/></a>
-        <a href={viewUrl(file)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-[#DCD6EA] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-xs font-semibold whitespace-nowrap transition-all active:scale-[0.97]"><ExternalLink className="w-3 h-3" aria-hidden="true"/><span>View</span></a>
-        <a href={downloadUrl(file)} download={file.name} className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-gradient-to-b from-[#6B44B0] to-[#563394] hover:from-[#5E3A9B] hover:to-[#47297B] text-white text-xs font-semibold whitespace-nowrap shadow-[0_4px_12px_-4px_rgba(76,45,130,0.5)] transition-all active:scale-[0.97]"><Download className="w-3 h-3" aria-hidden="true"/><span>Download</span></a>
+      <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 shrink-0 w-[104px] sm:w-auto">
+        <a href={downloadUrl(file)} download={file.name} className="order-1 sm:order-3 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg bg-gradient-to-b from-[#6B44B0] to-[#563394] hover:from-[#5E3A9B] hover:to-[#47297B] text-white text-xs font-semibold whitespace-nowrap shadow-[0_4px_12px_-4px_rgba(76,45,130,0.5)] transition-all active:scale-[0.97]"><Download className="w-3 h-3" aria-hidden="true"/><span>Download</span></a>
+        <div className="order-2 flex gap-1.5 sm:contents">
+          <a href={getShareWhatsAppUrl(file.name, label)} target="_blank" rel="noopener noreferrer" aria-label={`Share ${file.name} on WhatsApp`} title="Share on WhatsApp" className="sm:order-1 inline-flex items-center justify-center w-9 h-9 shrink-0 rounded-lg border border-[#DCD6EA] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-[#5E3A9B] transition-all active:scale-[0.95]"><Share2 className="w-3.5 h-3.5" aria-hidden="true"/></a>
+          <a href={viewUrl(file)} target="_blank" rel="noopener noreferrer" className="sm:order-2 flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border border-[#DCD6EA] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-xs font-semibold whitespace-nowrap transition-all active:scale-[0.97]"><ExternalLink className="w-3 h-3" aria-hidden="true"/><span>View</span></a>
+        </div>
       </div>
     </li>
     );
