@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Award, BookOpen, ChevronDown, ClipboardList, Crown, Download, ExternalLink, FileText, FolderOpen, HeartHandshake, MessageSquare, Scale, Search, Share2, Star, Users, X } from 'lucide-react';
+import { ArrowLeft, Award, BookOpen, Check, ChevronDown, ClipboardList, Crown, Download, ExternalLink, FileText, FolderOpen, HeartHandshake, Loader2, MessageSquare, Scale, Search, Share2, Star, Users, X } from 'lucide-react';
 import { FloatingWhatsAppButton } from './components/FloatingWhatsAppButton';
 import { BRAND, DriveFileItem, FOUNDER, LINKS, MAIN_TABS, MainGroup, QUICK_LINKS, SECTIONS, SectionId, TEAM_MEMBERS, getRequestFileWhatsAppUrl, getShareWhatsAppUrl, getWhatsAppContactUrl, sectionFullLabel } from './data/learnnovaConfig';
 
@@ -58,6 +58,13 @@ export default function App() {
   const studyRef = useRef<HTMLElement | null>(null);
   const searchRef = useRef<HTMLDivElement | null>(null);
   const [searchBelow, setSearchBelow] = useState(true);
+  const [busyFiles, setBusyFiles] = useState<Record<string, 'download' | 'view'>>({});
+  const [toast, setToast] = useState<string | null>(null);
+  const markBusy = (id: string, kind: 'download' | 'view') => {
+    setBusyFiles(prev => ({ ...prev, [id]: kind }));
+    window.setTimeout(() => setBusyFiles(prev => { const next = { ...prev }; delete next[id]; return next; }), kind === 'download' ? 6000 : 2500);
+    if (kind === 'download') { setToast('Download started — check your downloads'); window.setTimeout(() => setToast(null), 4000); }
+  };
 
   // Speed: load only the selected group's sections, cache on revisit.
   useEffect(() => {
@@ -126,10 +133,10 @@ export default function App() {
         <span className="mt-1 inline-block px-2 py-0.5 rounded-full bg-[#F2EFF9] border border-[#E2DCEE] text-[10px] font-semibold text-[#5E3A9B]">{label}</span>
       </span>
       <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 shrink-0 w-[104px] sm:w-auto">
-        <a href={downloadUrl(file)} download={file.name} className="order-1 sm:order-3 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg bg-gradient-to-b from-[#6B44B0] to-[#563394] hover:from-[#5E3A9B] hover:to-[#47297B] text-white text-xs font-semibold whitespace-nowrap shadow-[0_4px_12px_-4px_rgba(76,45,130,0.5)] transition-all active:scale-[0.97]"><Download className="w-3 h-3" aria-hidden="true"/><span>Download</span></a>
+        <a href={downloadUrl(file)} download={file.name} aria-disabled={busyFiles[file.id] === 'download'} onClick={(e) => { if (busyFiles[file.id] === 'download') { e.preventDefault(); return; } markBusy(file.id, 'download'); }} className={`order-1 sm:order-3 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg bg-gradient-to-b from-[#6B44B0] to-[#563394] hover:from-[#5E3A9B] hover:to-[#47297B] text-white text-xs font-semibold whitespace-nowrap shadow-[0_4px_12px_-4px_rgba(76,45,130,0.5)] transition-all active:scale-[0.97] ${busyFiles[file.id] === 'download' ? 'opacity-80 pointer-events-none' : ''}`}>{busyFiles[file.id] === 'download' ? <><Loader2 className="w-3 h-3 animate-spin" aria-hidden="true"/><span>Downloading…</span></> : <><Download className="w-3 h-3" aria-hidden="true"/><span>Download</span></>}</a>
         <div className="order-2 flex gap-1.5 sm:contents">
           <a href={getShareWhatsAppUrl(file.name, label)} target="_blank" rel="noopener noreferrer" aria-label={`Share ${file.name} on WhatsApp`} title="Share on WhatsApp" className="sm:order-1 inline-flex items-center justify-center w-9 h-9 shrink-0 rounded-lg border border-[#DCD6EA] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-[#5E3A9B] transition-all active:scale-[0.95]"><Share2 className="w-3.5 h-3.5" aria-hidden="true"/></a>
-          <a href={viewUrl(file)} target="_blank" rel="noopener noreferrer" className="sm:order-2 flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border border-[#DCD6EA] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-xs font-semibold whitespace-nowrap transition-all active:scale-[0.97]"><ExternalLink className="w-3 h-3" aria-hidden="true"/><span>View</span></a>
+          <a href={viewUrl(file)} target="_blank" rel="noopener noreferrer" onClick={() => markBusy(file.id, 'view')} className="sm:order-2 flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border border-[#DCD6EA] bg-white hover:bg-[#F5F1FC] hover:border-[#5E3A9B] text-xs font-semibold whitespace-nowrap transition-all active:scale-[0.97]">{busyFiles[file.id] === 'view' ? <><Loader2 className="w-3 h-3 animate-spin" aria-hidden="true"/><span>Opening…</span></> : <><ExternalLink className="w-3 h-3" aria-hidden="true"/><span>View</span></>}</a>
         </div>
       </div>
     </li>
@@ -227,7 +234,7 @@ export default function App() {
                 </div>
               ))}
             </div>
-            <p className="mt-4 text-center text-xs text-[#787E99]">Every name is shown exactly as credited on the files. Thank you, team! ❤️</p>
+            <p className="mt-4 text-center text-xs text-[#787E99]">Every name is shown exactly as credited on the files. Thank you, team! 💜</p>
           </section>
         )}
 
@@ -344,10 +351,11 @@ export default function App() {
           </div>
         </section>
         )}
-        <footer className="mt-10 pb-2 text-center text-sm text-[#5E6480]">
-          Made with <span className="animate-heartbeat inline-block" role="img" aria-label="love">❤️</span> by <span className="font-semibold text-[#5E3A9B]">M. Mubashir Ali</span>
-          <span className="mt-2 block"><a href={LINKS.whatsappChannel} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#5E3A9B] hover:underline underline-offset-2">Join LearnNova WhatsApp Channel</a></span>
-          <span className="mt-2 block text-xs"><a href="/terms-conditions" className="font-semibold text-[#5E6480] hover:text-[#5E3A9B] hover:underline underline-offset-2">Terms &amp; Conditions</a><span aria-hidden="true" className="mx-1.5 text-[#C9BCE6]">·</span><a href="/terms-conditions" className="font-semibold text-[#5E6480] hover:text-[#5E3A9B] hover:underline underline-offset-2">Disclaimer</a></span>
+        <footer className="mt-10 rounded-2xl bg-gradient-to-br from-[#5E3A9B] via-[#4C2D82] to-[#32145F] px-5 py-6 text-center text-sm text-[#E4DEF2] shadow-[0_10px_30px_-12px_rgba(76,45,130,0.6)]">
+          Made with <span className="animate-heartbeat inline-block" role="img" aria-label="love">💜</span> by <span className="font-semibold text-white">M. Mubashir Ali</span>
+          <span className="mt-1 block text-xs text-[#C9BCE6]">Learn Smart. Learn Together.</span>
+          <span className="mt-3 block"><a href={LINKS.whatsappChannel} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/25 px-4 py-1.5 font-semibold text-white hover:bg-white/20 transition-colors">Join LearnNova WhatsApp Channel</a></span>
+          <span className="mt-3 block text-xs"><a href="/terms-conditions" className="font-semibold text-[#C9BCE6] hover:text-white hover:underline underline-offset-2">Terms &amp; Conditions</a><span aria-hidden="true" className="mx-1.5 text-[#8A7BB5]">·</span><a href="/terms-conditions" className="font-semibold text-[#C9BCE6] hover:text-white hover:underline underline-offset-2">Disclaimer</a></span>
         </footer>
       </main>
       {view === 'files' && searchBelow && (
@@ -357,6 +365,11 @@ export default function App() {
         </button>
       )}
       {view === 'files' && <FloatingWhatsAppButton />}
+      {toast && (
+        <div role="status" className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 inline-flex items-center gap-2 rounded-full bg-[#32145F] text-white text-xs font-semibold px-4 py-2.5 shadow-xl whitespace-nowrap">
+          <Check className="w-3.5 h-3.5 text-[#B79FE0]" aria-hidden="true" /><span>{toast}</span>
+        </div>
+      )}
     </div>
   );
 }
