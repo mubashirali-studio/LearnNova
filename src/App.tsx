@@ -62,7 +62,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const markBusy = (id: string, kind: 'download' | 'view') => {
     setBusyFiles(prev => ({ ...prev, [id]: kind }));
-    window.setTimeout(() => setBusyFiles(prev => { const next = { ...prev }; delete next[id]; return next; }), kind === 'download' ? 6000 : 2500);
+    window.setTimeout(() => setBusyFiles(prev => { const next = { ...prev }; delete next[id]; return next; }), kind === 'download' ? 2500 : 2000);
     if (kind === 'download') { setToast('Download started — check your downloads'); window.setTimeout(() => setToast(null), 4000); }
   };
 
@@ -161,11 +161,11 @@ export default function App() {
               </div>
 
               <p className="mt-3 text-xs sm:text-sm font-semibold tracking-tight text-[#4C2D82]">
-                Premium Preparation Files · Midterm, Practice Papers &amp; Final Term
+                Premium Study Material for VU Students
               </p>
               <p className="mt-1 text-xs sm:text-sm text-[#474D66]">
-                Search your subject, view online, or download directly in one
-                click.
+                Highlighted handouts, preparation files, MCQs, practice
+                papers, overviews and study notes — free, in one place.
               </p>
 
               {/* 2. Compact Links Row */}
