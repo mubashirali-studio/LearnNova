@@ -75,6 +75,7 @@ export default function App() {
     document.title = view === 'team' ? 'Meet the Team — LearnNova' : view === 'terms' ? 'Terms & Conditions · Disclaimer — LearnNova' : group === 'midterm' ? 'Midterm Files — LearnNova' : group === 'finalterm' ? 'Final Term Files — LearnNova' : 'Highlighted Handouts — LearnNova';
   }, [view, group]);
 
+  const [liveCounts, setLiveCounts] = useState<Record<string, number> | null>(null);
   // Team page: count every member's files live from Drive (all sections).
   useEffect(() => {
     if (view !== 'team' || liveCounts) return;
@@ -98,7 +99,6 @@ export default function App() {
   const [searchBelow, setSearchBelow] = useState(true);
   const [busyFiles, setBusyFiles] = useState<Record<string, 'download' | 'view'>>({});
   const [toast, setToast] = useState<string | null>(null);
-  const [liveCounts, setLiveCounts] = useState<Record<string, number> | null>(null);
   const markBusy = (id: string, kind: 'download' | 'view') => {
     setBusyFiles(prev => ({ ...prev, [id]: kind }));
     window.setTimeout(() => setBusyFiles(prev => { const next = { ...prev }; delete next[id]; return next; }), kind === 'download' ? 2500 : 2000);
