@@ -31,6 +31,27 @@ const initials = (name: string) => {
   if (!words.length) return '?';
   return (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
 };
+// Live team counts: author is parsed from each file's "By <name>" credit.
+const AUTHOR_ALIASES: Record<string, string> = {
+  hmzii: 'Hamzii', hmziii: 'Hamzii', hamzii: 'Hamzii',
+  'self sufficient': 'Self Sufficient', 'dream catcher': 'Dream Catcher',
+  '$ilent $park': '$ilent $park', '$ilent$park': '$ilent $park',
+  'm. mubashir ali': 'M. Mubashir Ali', 'mubashir ali': 'M. Mubashir Ali',
+};
+const cleanAuthor = (raw: string): string => {
+  const a = raw.replace(/\.(pdf|html?|docx?)$/i, '').replace(/\s*-\s*LearnNova$/i, '')
+    .replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+\d+-\d+\s*$/, '').trim().replace(/^[ ,]+|[ ,]+$/g, '');
+  return AUTHOR_ALIASES[a.toLowerCase()] || a;
+};
+const countAuthors = (files: DriveFileItem[]): Record<string, number> => {
+  const counts: Record<string, number> = {};
+  files.forEach(f => {
+    const m = f.name.match(/\bBy\s+(.+)$/i);
+    if (!m) return;
+    m[1].split(/\s+x\s+/).forEach(a => { const name = cleanAuthor(a); if (name) counts[name] = (counts[name] || 0) + 1; });
+  });
+  return counts;
+};
 
 export default function App() {
   // Simple: 3 big buttons only. Search/browse is limited to the selected
@@ -54,12 +75,30 @@ export default function App() {
     document.title = view === 'team' ? 'Meet the Team — LearnNova' : view === 'terms' ? 'Terms & Conditions · Disclaimer — LearnNova' : group === 'midterm' ? 'Midterm Files — LearnNova' : group === 'finalterm' ? 'Final Term Files — LearnNova' : 'Highlighted Handouts — LearnNova';
   }, [view, group]);
 
+  // Team page: count every member's files live from Drive (all sections).
+  useEffect(() => {
+    if (view !== 'team' || liveCounts) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const lists = await Promise.all(SECTIONS.filter(sec => !sec.comingSoon).map(async sec => {
+          const res = await fetch(`/api/drive-files?section=${sec.id}`);
+          const json = await res.json() as { files?: DriveFileItem[] };
+          return Array.isArray(json.files) ? json.files : [];
+        }));
+        if (!cancelled) setLiveCounts(countAuthors(lists.flat()));
+      } catch { /* keep static counts as fallback */ }
+    })();
+    return () => { cancelled = true; };
+  }, [view, liveCounts]);
+
   const requestedRef = useRef<Set<string>>(new Set());
   const studyRef = useRef<HTMLElement | null>(null);
   const searchRef = useRef<HTMLDivElement | null>(null);
   const [searchBelow, setSearchBelow] = useState(true);
   const [busyFiles, setBusyFiles] = useState<Record<string, 'download' | 'view'>>({});
   const [toast, setToast] = useState<string | null>(null);
+  const [liveCounts, setLiveCounts] = useState<Record<string, number> | null>(null);
   const markBusy = (id: string, kind: 'download' | 'view') => {
     setBusyFiles(prev => ({ ...prev, [id]: kind }));
     window.setTimeout(() => setBusyFiles(prev => { const next = { ...prev }; delete next[id]; return next; }), kind === 'download' ? 2500 : 2000);
@@ -223,9 +262,21 @@ export default function App() {
             <h2 className="mt-4 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#32145F]">Meet the Team</h2>
             <p className="mt-1 text-sm text-[#474D66]">The people whose files help thousands of VU students prepare. Learn Smart. Learn Together.</p>
             <div className="mt-4 grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
-              {[FOUNDER, ...TEAM_MEMBERS.map(m => ({ ...m, role: 'Team Member' }))].map((m, i) => (
+              {(() => {
+                const known = [FOUNDER, ...TEAM_MEMBERS.map(m => ({ ...m, role: 'Team Member' }))];
+                const roster = known.map(m => ({ ...m, files: liveCounts?.[m.name] ?? m.files }));
+                if (liveCounts) {
+                  Object.entries(liveCounts)
+                    .filter(([name, n]) => n >= 3 && !known.some(m => m.name === name))
+                    .forEach(([name, n]) => roster.push({ name, role: 'Team Member', files: n, avatar: '' }));
+                }
+                const [first, ...rest] = roster;
+                return [first, ...rest.sort((a, b) => b.files - a.files)];
+              })().map((m, i) => (
                 <div key={m.name} style={{ animationDelay: `${i * 35}ms` }} className="animate-pill-enter overflow-hidden rounded-2xl border border-[#E4DEF2] bg-white text-center shadow-2xs hover:border-[#B79FE0] hover:shadow-sm hover:-translate-y-0.5 transition-all">
-                  <img src={m.avatar} alt={`${m.name} mascot avatar`} loading="lazy" className="h-32 sm:h-36 w-full object-cover object-top bg-[#F7F3FD]"/>
+                  {m.avatar
+                    ? <img src={m.avatar} alt={`${m.name} mascot avatar`} loading="lazy" className="h-32 sm:h-36 w-full object-cover object-top bg-[#F7F3FD]"/>
+                    : <div aria-hidden="true" className="h-32 sm:h-36 w-full bg-gradient-to-br from-[#EFE8FA] to-[#DDD2F2] flex items-center justify-center text-3xl font-extrabold text-[#5E3A9B]">{initials(m.name)}</div>}
                   <div className="px-3 py-3">
                     <span className="block text-sm font-bold text-[#11152C] leading-tight break-words">{m.name}</span>
                     <span className="mt-0.5 block text-[11px] font-semibold uppercase tracking-wide text-[#787E99]">{m.role}</span>
@@ -234,7 +285,7 @@ export default function App() {
                 </div>
               ))}
             </div>
-            <p className="mt-4 text-center text-xs text-[#787E99]">Every name is shown exactly as credited on the files. Thank you, team! 💜</p>
+            <p className="mt-4 text-center text-xs text-[#787E99]">Every name is shown exactly as credited on the files, and counts update automatically from Drive. Thank you, team! 💜</p>
           </section>
         )}
 
