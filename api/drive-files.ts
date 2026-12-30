@@ -1,5 +1,6 @@
 const FOLDER_CONFIG = {
   'handouts': { id: '1r-CtIy-4BJu_h2tK-tlrn3EubyX_hXlX', folderUrl: 'https://drive.google.com/drive/folders/1r-CtIy-4BJu_h2tK-tlrn3EubyX_hXlX?usp=drive_link' },
+  'assignments': { id: '17K5i6s6_zmKHGtR3ghaB50iI-NIYWUL8', folderUrl: 'https://drive.google.com/drive/folders/17K5i6s6_zmKHGtR3ghaB50iI-NIYWUL8?usp=drive_link' },
   'midterm-preparation': { id: '1RUQJKc1QZOOHD-W-Ku9y6WE0OqmpUd0g', folderUrl: 'https://drive.google.com/drive/folders/1RUQJKc1QZOOHD-W-Ku9y6WE0OqmpUd0g?usp=drive_link' },
   'midterm-objective-subjective': { id: '1Ri_ACb6AgtyncBvFeCv8JHXHte88gvAb', folderUrl: 'https://drive.google.com/drive/folders/1Ri_ACb6AgtyncBvFeCv8JHXHte88gvAb?usp=drive_link' },
   'midterm-practice-papers': { id: '1Wjk7lc8x1Z9iJen2wqvhNZs66vuuPTVR', folderUrl: 'https://drive.google.com/drive/folders/1Wjk7lc8x1Z9iJen2wqvhNZs66vuuPTVR?usp=drive_link' },
