@@ -362,6 +362,7 @@ export default function App() {
           <p className="mt-2 text-xs text-[#5E6480]">
             {anyLoading ? `Loading ${scopeLabel} files...`
               : searching ? `${resultCount} result${resultCount===1?'':'s'} in ${scopeLabel} for "${query.trim()}"`
+              : group==='assignments' && totalFiles===0 ? 'New solutions are added here regularly — search your subject code'
               : `${totalFiles} files in ${scopeLabel} — search your subject code`}
           </p>
 
