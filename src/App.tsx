@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Award, BookOpen, Check, ChevronDown, ClipboardList, Crown, Download, ExternalLink, FileText, FolderOpen, HeartHandshake, Loader2, MessageSquare, Scale, Search, Share2, Star, Users, X } from 'lucide-react';
+import { ArrowLeft, Award, BookOpen, Check, ChevronDown, ClipboardList, Crown, Download, ExternalLink, FileText, FolderOpen, HeartHandshake, Loader2, PenLine, MessageSquare, Scale, Search, Share2, Star, Users, X } from 'lucide-react';
 import { FloatingWhatsAppButton } from './components/FloatingWhatsAppButton';
 import { BRAND, DriveFileItem, FOUNDER, LINKS, MAIN_TABS, MainGroup, QUICK_LINKS, SECTIONS, SectionId, TEAM_MEMBERS, getRequestFileWhatsAppUrl, getShareWhatsAppUrl, getWhatsAppContactUrl, sectionFullLabel } from './data/learnnovaConfig';
 
@@ -21,7 +21,7 @@ const viewFromHash = (): View => {
   return 'files';
 };
 // Direct section links students can be sent straight to.
-const GROUP_PATHS: Record<MainGroup, string> = { handouts: '/highlighted-handouts', midterm: '/midterm-files', finalterm: '/finalterm-files' };
+const GROUP_PATHS: Record<MainGroup, string> = { handouts: '/highlighted-handouts', assignments: '/assignment-solutions', midterm: '/midterm-files', finalterm: '/finalterm-files' };
 const groupFromPath = (): MainGroup => {
   const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
   return (Object.entries(GROUP_PATHS).find(([, v]) => v === path)?.[0] as MainGroup) || 'handouts';
@@ -72,7 +72,7 @@ export default function App() {
     return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('popstate', onPop); };
   }, []);
   useEffect(() => {
-    document.title = view === 'team' ? 'Meet the Team — LearnNova' : view === 'terms' ? 'Terms & Conditions · Disclaimer — LearnNova' : group === 'midterm' ? 'Midterm Files — LearnNova' : group === 'finalterm' ? 'Final Term Files — LearnNova' : 'Highlighted Handouts — LearnNova';
+    document.title = view === 'team' ? 'Meet the Team — LearnNova' : view === 'terms' ? 'Terms & Conditions · Disclaimer — LearnNova' : group === 'assignments' ? 'Assignment Solutions — LearnNova' : group === 'midterm' ? 'Mid Term Files — LearnNova' : group === 'finalterm' ? 'Final Term Files — LearnNova' : 'Highlighted Handouts — LearnNova';
   }, [view, group]);
 
   const [liveCounts, setLiveCounts] = useState<Record<string, number> | null>(null);
@@ -109,7 +109,7 @@ export default function App() {
   useEffect(() => {
     if (view !== 'files') return;
     let cancelled = false;
-    const wanted = SECTIONS.filter(sec => !sec.comingSoon && (group==='handouts' ? sec.group==='main' : sec.group===group) && !requestedRef.current.has(sec.id));
+    const wanted = SECTIONS.filter(sec => !sec.comingSoon && sec.group===group || (group==='handouts' && sec.group==='main') && !requestedRef.current.has(sec.id));
     wanted.forEach(sec => requestedRef.current.add(sec.id));
     if (wanted.length) setData(prev => { const next = { ...prev }; wanted.forEach(sec => { next[sec.id] = { ...next[sec.id], loading: true, error: null }; }); return next; });
     wanted.forEach(async (sec) => {
@@ -146,7 +146,7 @@ export default function App() {
   }, [group, view]);
 
   const groupLabel = MAIN_TABS.find(t=>t.id===group)!.label;
-  const allGroupSections = useMemo(() => SECTIONS.filter(s => group==='handouts' ? s.group==='main' : s.group===group), [group]);
+  const allGroupSections = useMemo(() => SECTIONS.filter(s => s.group===group || (group==='handouts' && s.group==='main')), [group]);
   const groupSections = useMemo(() => sectionFilter==='all' ? allGroupSections : allGroupSections.filter(s=>s.id===sectionFilter), [allGroupSections, sectionFilter]);
   const selectedSection = sectionFilter==='all' ? null : allGroupSections.find(s=>s.id===sectionFilter);
   const scopeLabel = selectedSection ? `${groupLabel} · ${shortLabel(selectedSection.label)}` : groupLabel;
@@ -314,14 +314,14 @@ export default function App() {
         {view === 'files' && (
         <section ref={studyRef} aria-label="Study files" className="mt-5 scroll-mt-4">
           {/* 3 MAIN sections — normal size, distinct from subsection pills */}
-          <div role="radiogroup" aria-label="Select Handouts, Midterm or Final Term" className="grid grid-cols-3 gap-2 sm:gap-3">
-            {MAIN_TABS.map(t => {
+          <div role="radiogroup" aria-label="Select Handouts, Assignments, Mid Term or Final Term" className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+            {MAIN_TABS.map((t, ti) => {
               const selected = group===t.id;
-              const Icon = t.id==='handouts' ? BookOpen : t.id==='midterm' ? ClipboardList : Award;
+              const Icon = t.id==='handouts' ? BookOpen : t.id==='assignments' ? PenLine : t.id==='midterm' ? ClipboardList : Award;
               return (
-                <button key={t.id} type="button" role="radio" aria-checked={selected}
+                <button key={t.id} type="button" role="radio" aria-checked={selected} style={{ animationDelay: `${ti * 60}ms` }}
                   onClick={()=>{setGroup(t.id); setSectionFilter('all'); window.history.pushState(null, '', GROUP_PATHS[t.id]);}}
-                  className={`min-h-11 px-2 py-2 rounded-xl text-sm sm:text-base font-bold leading-tight text-center cursor-pointer border transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A9B] focus-visible:ring-offset-2 ${selected ? 'bg-gradient-to-b from-[#7148B8] to-[#4C2D82] border-[#4C2D82] text-white shadow-[0_6px_16px_-6px_rgba(76,45,130,0.55)]' : 'bg-[#F5F1FC] border-[#DDD2F2] text-[#4C2D82] shadow-2xs hover:bg-[#EFE8FA] hover:border-[#B79FE0] hover:shadow-sm'}`}>
+                  className={`animate-pill-enter min-h-10 px-2 py-2 rounded-xl text-sm sm:text-[15px] font-bold leading-tight text-center cursor-pointer border transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A9B] focus-visible:ring-offset-2 ${selected ? 'bg-gradient-to-b from-[#7148B8] to-[#4C2D82] border-[#4C2D82] text-white shadow-[0_6px_16px_-6px_rgba(76,45,130,0.55)]' : 'bg-[#F5F1FC] border-[#DDD2F2] text-[#4C2D82] shadow-2xs hover:bg-[#EFE8FA] hover:border-[#B79FE0] hover:shadow-sm'}`}>
                   <span className="flex items-center justify-center gap-1.5 sm:gap-2">
                     <Icon className={`w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 transition-transform duration-200 ${selected ? 'scale-110' : ''}`} aria-hidden="true"/>
                     <span>{t.id==='handouts' ? 'Handouts' : t.label}</span>
@@ -331,7 +331,7 @@ export default function App() {
             })}
           </div>
 
-          {group!=='handouts' && (
+          {(group==='midterm' || group==='finalterm') && (
             <div key={group} className="animate-section-enter mt-3 rounded-2xl border border-[#E9E2F6] bg-[#FAF8FE] px-3 py-2.5">
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#8A7BB5]">{groupLabel} sections</p>
               <div role="radiogroup" aria-label={`Select ${groupLabel} section`} className="mt-2 flex flex-wrap gap-1.5">
@@ -385,7 +385,7 @@ export default function App() {
             ) : groups.map(g => (
               <div key={g.section.id}>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                  <h3 className="text-xs font-bold uppercase tracking-wide text-[#5E3A9B]">{group==='handouts' ? g.section.label : shortLabel(g.section.label)} · {g.files.length}</h3>
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-[#5E3A9B]">{(group==='handouts' || group==='assignments') ? g.section.label : shortLabel(g.section.label)} · {g.files.length}</h3>
                   {!g.section.comingSoon && g.files.length>0 && <a href={g.section.folderUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E3A9B] hover:underline underline-offset-2 whitespace-nowrap"><span>Open Drive Folder</span><ExternalLink className="w-3 h-3" aria-hidden="true"/></a>}
                 </div>
                 {g.error ? (
@@ -394,7 +394,7 @@ export default function App() {
                   <div className="rounded-xl border border-[#E4E0EE] bg-[#FAF8FE] px-4 py-4 text-center text-sm text-[#5E6480]">{sectionFullLabel(g.section)} — Coming Soon</div>
                 ) : (
                   <ul className="rounded-xl border border-[#E4E0EE] bg-white divide-y divide-[#EFEBF7] overflow-hidden shadow-2xs">
-                    {g.files.map(f=>fileRow(f, group==='handouts' ? 'Highlighted Handouts' : `${groupLabel} · ${shortLabel(g.section.label)}`))}
+                    {g.files.map(f=>fileRow(f, group==='handouts' ? 'Highlighted Handouts' : group==='assignments' ? 'Latest Assignment Solutions' : `${groupLabel} · ${shortLabel(g.section.label)}`))}
                   </ul>
                 )}
               </div>
