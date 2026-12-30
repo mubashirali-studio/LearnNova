@@ -391,7 +391,15 @@ export default function App() {
                 {g.error ? (
                   <div className="rounded-xl border border-[#E4E0EE] px-4 py-4 text-sm text-[#474D66]">{g.error}</div>
                 ) : g.files.length===0 ? (
+                  g.section.id==='assignments' ? (
+                  <div className="rounded-xl border border-[#E4E0EE] bg-[#FAF8FE] px-4 py-5 text-center text-sm text-[#474D66]">
+                    <p className="font-bold text-[#32145F]">Latest assignment solutions are added here as soon as they are ready.</p>
+                    <p className="mt-1">This section is refreshed for every new assignment, so check back here first. Need a solution urgently? Request it and we will upload it.</p>
+                    <a href={getRequestFileWhatsAppUrl(query, 'Latest Assignment Solutions')} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-b from-[#138D53] to-[#0D6B3E] text-white text-xs font-semibold whitespace-nowrap transition-all active:scale-[0.97]"><MessageSquare className="w-3.5 h-3.5" aria-hidden="true"/><span>Request Assignment Solution</span></a>
+                  </div>
+                  ) : (
                   <div className="rounded-xl border border-[#E4E0EE] bg-[#FAF8FE] px-4 py-4 text-center text-sm text-[#5E6480]">{sectionFullLabel(g.section)} — Coming Soon</div>
+                  )
                 ) : (
                   <ul className="rounded-xl border border-[#E4E0EE] bg-white divide-y divide-[#EFEBF7] overflow-hidden shadow-2xs">
                     {g.files.map(f=>fileRow(f, group==='handouts' ? 'Highlighted Handouts' : group==='assignments' ? 'Latest Assignment Solutions' : `${groupLabel} · ${shortLabel(g.section.label)}`))}
