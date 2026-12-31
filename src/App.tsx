@@ -386,7 +386,7 @@ export default function App() {
             ) : groups.map(g => (
               <div key={g.section.id}>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                  <h3 className="text-xs font-bold uppercase tracking-wide text-[#5E3A9B]">{(group==='handouts' || group==='assignments') ? g.section.label : shortLabel(g.section.label)} · {g.files.length}</h3>
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-[#5E3A9B]">{(group==='handouts' || group==='assignments') ? g.section.label : shortLabel(g.section.label)} {!(g.section.id==='assignments' && g.files.length===0) && `· ${g.files.length}`}</h3>
                   {!g.section.comingSoon && g.files.length>0 && <a href={g.section.folderUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E3A9B] hover:underline underline-offset-2 whitespace-nowrap"><span>Open Drive Folder</span><ExternalLink className="w-3 h-3" aria-hidden="true"/></a>}
                 </div>
                 {g.error ? (
